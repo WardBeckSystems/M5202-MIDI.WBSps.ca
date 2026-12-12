@@ -1,0 +1,34 @@
+/*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
+/* MIDI in CONTROL (MIDI.WBSps.ca/web): the MIDI module (the TAP's layer: its rows, map and last lines) and the MIDI
+   ANALYZER beside it (lamps, filter keys, the decoded messages on the paper strip the SNMP tree uses), theme tokens */
+.midi-bay { display: flex; flex: none; }
+.routing-unit .midi-bay { display: contents; }
+.dv-m498.midi-mod, .dv-m498.midi-an { width: 300px; }
+.midi-mod .midi-card { display: flex; flex-direction: column; gap: 6px; flex: 1 1 auto; min-height: 0; overflow: auto; color: var(--wbs-ink, #e6eaee); font-size: 0.7rem; padding: 0 10px; box-sizing: border-box; }
+.midi-mod .drawer-row, .midi-an .drawer-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.midi-mod .drawer-section-sub { font: 700 0.58rem ui-monospace, monospace; letter-spacing: 0.04em; opacity: 0.85; }
+.midi-mod .ctrl-select, .midi-an .ctrl-select { max-width: 62%; }
+.dv-m498.midi-mod .drawer-row > label, .dv-m498.midi-an .drawer-row > label { color: var(--wbs-ink, #e6eaee); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; font-size: 0.66rem; }
+/* the TAP's map and its last lines, in and out */
+.midi-mod .midi-map, .midi-mod .midi-log {
+  margin: 0; padding: 6px 8px; background: #08090b; color: #9bd17a; border-radius: 2px;
+  font: 0.62rem/1.35 ui-monospace, monospace; white-space: pre-wrap;
+}
+.midi-mod .midi-log:empty { display: none; }
+.midi-keys { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.midi-keys .dv-key { padding: 3px 6px; }
+.midi-state { font: 700 0.55rem ui-monospace, monospace; letter-spacing: 0.04em; opacity: 0.85; color: var(--wbs-ink, #e6eaee); overflow-wrap: anywhere; }
+/* the analyzer: 16 channel lamps (the insert racks' LEDs, so each theme's), the stuck notes, the strip */
+.midi-an { color: var(--wbs-ink, #e6eaee); }
+.midi-lamps { display: grid; grid-template-columns: repeat(8, 1fr); gap: 3px 2px; }
+.midi-lamp { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 1px 0; background: none; border: 1px solid transparent; border-radius: 3px; color: inherit; cursor: pointer; font: 700 0.5rem ui-monospace, monospace; }
+.midi-lamp .ir-led { width: 10px; height: 10px; }
+.midi-lamp.dv-on { border-color: var(--wbs-legend, #f4902c); }
+.midi-stuck { font: 700 0.55rem ui-monospace, monospace; min-height: 0.8em; overflow-wrap: anywhere; }
+.midi-strip { font-size: 0.52rem; }
+.midi-r { display: grid; grid-template-columns: auto auto minmax(5em, auto) minmax(0, 1fr); gap: 0 5px; padding: 1px 0; border-bottom: 1px solid var(--wbs-strip-rule, #d2cdbd); }
+.midi-t, .midi-d { color: var(--wbs-strip-sub, #444); }
+.midi-out .midi-d { font-weight: 800; }
+.midi-ty { font-weight: 800; white-space: nowrap; }
+.midi-did { grid-column: 2 / -1; color: var(--wbs-strip-sub, #444); }
+.midi-did:empty { display: none; }

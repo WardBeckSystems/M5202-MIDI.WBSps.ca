@@ -1,0 +1,10 @@
+{
+  "views": [
+    {"view": "discovery", "page": {".midi-mod": 1, ".midi-an": 1, ".midi-lamp": 16, "[data-midi-kind]": 6}}
+  ],
+  "rust": {"crates": ["wbs-midi"]},
+  "api": [
+    {"path": "/api/midi", "keys": ["on", "map", "bank", "in", "out", "ins", "outs", "log"]},
+    {"path": "/api/midi/analyzer", "keys": ["now", "paused", "filter", "ports", "lamps", "stuck"]}
+  ]
+}

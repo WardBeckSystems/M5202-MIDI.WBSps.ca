@@ -1,0 +1,31 @@
+# Test: MIDI
+
+## Automated
+
+From the XTM ([XTM.WBSps.ca](https://github.com/WardBeckSystems/XTM.WBSps.ca)):
+
+```sh
+node tools/module-test.mjs MIDI.WBSps.ca
+```
+
+It runs [test/module-test.json](test/module-test.json): links, `cargo test -p wbs-midi`, the XTM headless (the MIDI and MIDI ANALYZER modules in CONTROL ▸ MIDI), and `GET /api/midi` and `GET /api/midi/analyzer` when the Tap answers.
+
+`cargo test -p wbs-midi` covers:
+
+- The wire grammar against the APK vectors ([rust/vectors/midi_wire.json](rust/vectors/midi_wire.json)): Note, CC, PC, 14-bit PitchBend, Raw, SysEx both ways with its 7-bit check. A byte stream split into whole messages (running status, real-time bytes, SysEx).
+- The maps: the fader taper both ways, WBS CC in and out on every control, the bank, Mackie HUI faders (14-bit), V-pot rings and deltas, mute and solo, the ping.
+- The layer: a message moves the console once and is not sent back; off, an unchosen input, an echo and an unmapped message are ignored and say so; a console change is learned first, then sent.
+- Port supervision: an empty bench and no MIDI subsystem read differently, the two retry curves (250 ms → 5 s, 2 s → 60 s), the Tap's own ports are never devices.
+- The analyzer: names (C4, Volume), decoding (HUI strip text from SysEx), rows since a time, stats per port (clock, sense, channels), stuck notes, the filter, pause, clear, five minutes at most.
+- Every parameter reads a value and its body parses.
+
+With ALSA (`/dev/snd/seq`): `cargo test -p wbs-midi -- --ignored` makes the Tap's own `WBS XTM MIDI` pair, sees it from another client, sends a CC and a SysEx out on it and a note in, and finds both in the analyzer.
+
+## By hand
+
+1. CONTROL ▸ MIDI. **ON**: the state reads `PORTS WBS XTM MIDI`. `aconnect -l` (Linux) lists `WBS XTM MIDI`; a DAW lists it as an input and an output.
+2. Plug a keyboard or controller in: within 5 s it is in INPUT's list and in the analyzer's PORT list, and its channel lamps light as it plays.
+3. MAP WBS CC, BANK CH 1-16: send CC 7 on MIDI channel 3. FADERS CH 3 moves; the analyzer row says `→ CH 3 FADER …`.
+4. Move FADERS CH 3 by hand: CC 7 on MIDI channel 3 goes out on `WBS XTM MIDI` (and OUTPUT), an `OUT` row each; nothing comes back in as a move (`echo suppressed` if a loop sends it back).
+5. MAP Mackie HUI with a DAW's HUI surface on `WBS XTM MIDI`: the ping is answered, the DAW's faders move CH 1-8 and the console's go back. Its strip names show as SysEx rows (`HUI strip 1 "…"`).
+6. ANALYZER: NOTE off hides notes; PAUSE stops new rows; CLEAR empties it; hold a note with its off lost: `STUCK: CH 1 C4`.
