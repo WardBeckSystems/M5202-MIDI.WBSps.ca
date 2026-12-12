@@ -163,7 +163,8 @@ export class MidiView {
       this.options(this.q('#midiOut'), [['', 'WBS XTM MIDI only'], ...d.outs.map((n): [string, string] => [n, n])], d.out);
       this.q<HTMLSelectElement>('#midiMap').value = d.map;
       const width = d.map === 'hui' ? 8 : 16;
-      this.options(this.q('#midiBank'), [1, 9, 17].filter((b) => d.map === 'hui' || b < 17).map((b): [string, string] => [String(b), `CH ${b}-${Math.min(24, b + width - 1)}`]), String(d.bank));
+      // a bank of eight at a time, as far as the console's 48 channels go (a CC map is 16 wide: its last starts at 33)
+      this.options(this.q('#midiBank'), [1, 9, 17, 25, 33, 41].filter((b) => b + width - 1 <= 48 || (d.map === 'hui' && b <= 41)).map((b): [string, string] => [String(b), `CH ${b}-${Math.min(48, b + width - 1)}`]), String(d.bank));
     }
     this.q('[data-midi-map]').textContent = d.table;
     this.q('[data-midi-log]').textContent = d.log.join('\n');

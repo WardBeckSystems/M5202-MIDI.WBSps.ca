@@ -16,8 +16,8 @@
 
 use serde_json::{json, Value};
 
-/// The console's channels (Faders STRIPS)
-pub const CHANNELS: usize = 24;
+/// The console's channels (Faders STRIPS: 1-24 the placement's, 25-48 the user's own)
+pub const CHANNELS: usize = 48;
 pub const FADER_OFF: f64 = -80.0;
 pub const FADER_MAX: f64 = 0.0;
 pub const AUX_OFF: f64 = -60.0;
@@ -221,7 +221,7 @@ pub fn decode(map: Map, bank: usize, hui: &mut Hui, d: &[u8]) -> Decoded {
             let ch = bank + chan - 1;
             match (st, Ctl::from_cc(a)) {
                 (0xB0, Some(k)) if ch_ok(ch) => r.moves.push((ch, k, k.from_unit(b as f64 / 127.0))),
-                (0xB0, Some(_)) => r.note = "past CH 24",
+                (0xB0, Some(_)) => r.note = "past CH 48",
                 _ => r.note = "not mapped",
             }
         }
@@ -356,7 +356,8 @@ mod tests {
         assert_eq!(d.moves, vec![(1, Ctl::Solo, 1.0)]);
         let d = decode(Map::Cc, 1, &mut h, &[0xB0, 18, 127]);
         assert_eq!(d.moves, vec![(1, Ctl::Aux(3), AUX_MAX)]);
-        assert!(decode(Map::Cc, 17, &mut h, &[0xB8, 7, 1]).moves.is_empty(), "CH 24 + 1");
+        assert!(decode(Map::Cc, 41, &mut h, &[0xB8, 7, 1]).moves.is_empty(), "CH 48 + 1");
+        assert_eq!(decode(Map::Cc, 33, &mut h, &[0xBF, 7, 127]).moves, vec![(48, Ctl::Lvl, 0.0)], "CH 48");
         assert_eq!(decode(Map::Cc, 9, &mut h, &[0xBF, 7, 127]).moves, vec![(24, Ctl::Lvl, 0.0)]);
         assert_eq!(decode(Map::Cc, 1, &mut h, &[0xB0, 1, 1]).note, "not mapped");
     }

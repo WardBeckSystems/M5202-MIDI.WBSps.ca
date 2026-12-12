@@ -95,7 +95,7 @@ impl Conf {
             c.map = v.as_str().and_then(Map::of).ok_or("map: \"cc\" | \"hui\"")?;
         }
         if let Some(v) = d.get("bank") {
-            c.bank = v.as_u64().map(|b| b as usize).filter(|b| (1..=CHANNELS - 7).contains(b)).ok_or("bank: the first channel, 1-17")?;
+            c.bank = v.as_u64().map(|b| b as usize).filter(|b| (1..=CHANNELS - 7).contains(b)).ok_or(format!("bank: the first channel, 1-{}", CHANNELS - 7))?;
         }
         if let Some(v) = d.get("in") {
             c.input = v.as_str().ok_or("in: \"*\" (every port), \"\" (the Tap's own) or a port's name")?.to_string();
@@ -558,11 +558,12 @@ mod tests {
         let ok: Obj<String, Value> = serde_json::from_value(json!({"on": true, "map": "hui", "bank": 9, "in": "KB", "out": ""})).unwrap();
         let n = c.apply(&ok).unwrap();
         assert_eq!((n.on, n.map, n.bank, n.input.as_str()), (true, Map::Hui, 9, "KB"));
-        for bad in [json!({"map": "mcu"}), json!({"bank": 18}), json!({"bank": 0}), json!({"on": "yes"}), json!({"in": 3})] {
+        for bad in [json!({"map": "mcu"}), json!({"bank": 42}), json!({"bank": 0}), json!({"on": "yes"}), json!({"in": 3})] {
             assert!(c.apply(bad.as_object().unwrap()).is_err(), "{bad}");
         }
         assert_eq!(Conf::from_json(&n.json()), n);
-        assert_eq!(Conf::from_json(&json!({"bank": 40})).bank, 1);
+        assert_eq!(Conf::from_json(&json!({"bank": 41})).bank, 41, "CH 41-48");
+        assert_eq!(Conf::from_json(&json!({"bank": 42})).bank, 1);
     }
 
     #[test]
