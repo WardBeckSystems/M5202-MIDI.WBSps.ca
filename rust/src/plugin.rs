@@ -61,7 +61,7 @@ pub fn params() -> Vec<wbs_plugin::params::Param> {
     vec![
         Param::boolean(M, "midi/on", "MIDI · ON").read(A, "/on").write(A, r#"{"on": $v}"#),
         Param::options(M, "midi/map", "MIDI · MAP", &["cc", "hui"]).read(A, "/map").write(A, r#"{"map": $v}"#),
-        Param::number(M, "midi/bank", "MIDI · BANK", 1.0, 17.0, "CH", 8.0).read(A, "/bank").write(A, r#"{"bank": $v}"#),
+        Param::number(M, "midi/bank", "MIDI · BANK", 1.0, (crate::map::CHANNELS - 7) as f64, "CH", 8.0).read(A, "/bank").write(A, r#"{"bank": $v}"#),
         Param::text(M, "midi/in", "MIDI · INPUT").read(A, "/in").write(A, r#"{"in": $v}"#),
         Param::text(M, "midi/out", "MIDI · OUTPUT").read(A, "/out").write(A, r#"{"out": $v}"#),
         Param::boolean(M, "midi/analyzer/pause", "MIDI ANALYZER · PAUSE").read(Z, "/paused").write(Z, r#"{"pause": $v}"#),
@@ -88,5 +88,16 @@ mod tests {
             };
             p.body(&probe).unwrap_or_else(|e| panic!("{e}"));
         }
+    }
+
+    #[test]
+    /// The BANK range ends where Conf::apply ends it (CHANNELS - 7 = 41).
+    ///
+    /// Why: the face and POST /api/midi set banks up to 41; a smaller declared range shows them out of range.
+    fn bank_range_ends_where_conf_ends_it() {
+        let p = super::params().into_iter().find(|p| p.path == "midi/bank").expect("midi/bank");
+        let wbs_plugin::params::Kind::Number { min, max, step, .. } = p.kind else { panic!("midi/bank is not a number") };
+        assert_eq!((min, max, step), (1.0, (crate::map::CHANNELS - 7) as f64, 8.0));
+        assert!(p.body(&serde_json::json!(41)).is_ok(), "bank 41 must be accepted");
     }
 }
