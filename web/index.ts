@@ -17,9 +17,10 @@
 
 import { ShownTimer } from '../../src/modules/visible-loop';
 import { registerApiHover, type ApiTarget } from '../../src/app/api-hover';
+import { tapBase } from '../../src/core/tap-base';
 
 /** The TAP's address. Why: the face reads and sets the TAP's MIDI layer. */
-const DAEMON = 'http://localhost:8467';
+const DAEMON = tapBase();
 /** The poll period of the MIDI module (ms). Why: the settings and the port lists change slowly. */
 const POLL_MS = 1000;
 /** The poll period of the analyzer (ms). Why: the strip and the lamps must follow the traffic. */
