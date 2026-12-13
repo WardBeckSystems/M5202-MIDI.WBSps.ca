@@ -220,4 +220,22 @@ mod tests {
         assert!(rows.iter().any(|r| r["dir"] == "out" && r["type"] == "SYSEX"), "{rows:?}");
         own_ports(&mut own_in, false);
     }
+
+    /// On a machine with ALSA (cargo test -p wbs-midi -- --ignored): with the layer off, the worker attaches each
+    /// input while the analyzer is watched, and lets them go within WATCHED + a tick once nobody watches.
+    ///
+    /// Why: XTM.WBSps.ca#82 found "WBS XTM MIDI in" still listed by aconnect with the layer off and no analyzer open.
+    #[test]
+    #[ignore]
+    #[cfg(target_os = "linux")]
+    fn live_analyzer_attach_ends() {
+        std::env::set_var("WBS_MIDI_FILE", std::env::temp_dir().join("wbs-midi-test-attach.json"));
+        assert!(!state().conf.on);
+        start();
+        crate::analyzer_status("since=0");
+        std::thread::sleep(Duration::from_secs(2));
+        assert!(!state().attached.is_empty(), "nothing attached while watched (is Midi Through loaded?)");
+        std::thread::sleep(WATCHED + Duration::from_secs(1));
+        assert!(state().attached.is_empty(), "still attached after the watch ended: {:?}", state().attached);
+    }
 }

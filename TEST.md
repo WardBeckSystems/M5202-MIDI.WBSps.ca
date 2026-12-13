@@ -20,6 +20,12 @@ It runs [test/module-test.json](test/module-test.json): links, `cargo test -p wb
 - Every parameter reads a value and its body parses.
 
 With ALSA (`/dev/snd/seq`): `cargo test -p wbs-midi -- --ignored` makes the Tap's own `WBS XTM MIDI` pair, sees it from another client, sends a CC and a SysEx out on it and a note in, and finds both in the analyzer.
+It also starts the worker with the layer off, watches the analyzer once, and checks that each input is attached while watched and let go within 11 s after.
+
+What `aconnect -l` shows (Linux):
+
+- `WBS XTM MIDI` (one client, port `WBS XTM MIDI`): the Tap's own pair. It is there only while the layer is ON, and `/api/midi` then reads `"virtual": "WBS XTM MIDI"`. With the layer off, `"virtual"` is `null`.
+- `WBS XTM MIDI in` (one client for each attached input, connected from that input): the Tap listening to a port. It is there while the layer is ON, or while a page shows the ANALYZER (also through the page's flow, which the HTTP log does not count), and 10 s after. `/api/midi` lists these ports in `"attached"`. It is not the Tap's own pair: do not connect a DAW to it.
 
 ## By hand
 
