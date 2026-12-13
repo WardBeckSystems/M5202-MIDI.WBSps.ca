@@ -17,14 +17,19 @@
 //! Here the Tap's test sender speaks it (POST /api/midi {"send": {"topic": "Output/Dev0/Channel1/Note/60",
 //! "payload": "100"}}) and the analyzer names what it heard with it. `Channel1` is wire channel 0. SysEx crosses
 //! both ways, so a HUI / MCU surface's LCD text (`F0 00 00 66 05 00 …`) can be read and sent.
+//!
+//! Why a separate file: the grammar is one job with no I/O, checked against the bridge's vectors. Used by lib.rs (the
+//! send by hand), layer.rs (split) and analyzer.rs (the path of each row).
 
-/// The bridge's root, kept so the vector file is checked as it is.
+/// The bridge's root. Why: the tests check the vector file as it is.
 pub const DEVICE_ROOT: &str = "APK.audio/System/Protocols/midi/Device";
 
-/// The leaf a SysEx message rides under `Dev<n>`.
+/// The leaf under `Dev<n>` that carries a SysEx message. Why: both directions name SysEx so.
 pub const SYSEX: &str = "SysEx";
 
-/// One message read off a port → its path and payload. `None` for an empty message only.
+/// Gives the path and payload of one message read from a port. `None` for an empty message only.
+///
+/// Why: the analyzer names each message with it.
 pub fn input_message(raw: &[u8]) -> Option<(String, String)> {
     let status = *raw.first()?;
     if status == 0xF0 {
@@ -45,9 +50,11 @@ pub fn input_message(raw: &[u8]) -> Option<(String, String)> {
     Some((path, value.to_string()))
 }
 
-/// `…Output/Dev1/Channel1/Note/60` + payload → (port index, raw bytes), or `None` for a topic that names no message
-/// this knows how to send. The level after `Output` is the port (APK: "the level after Output, not the first one
-/// starting Dev").
+/// Gives (port index, raw bytes) for `…Output/Dev1/Channel1/Note/60` and a payload, or `None` for a topic that names
+/// no message that this can send. The level after `Output` is the port (APK: "the level after Output, not the first
+/// one starting Dev").
+///
+/// Why: the send by hand (POST /api/midi {"send"}) reads its topic with it.
 pub fn output_message(topic: &str, payload: &str) -> Option<(usize, Vec<u8>)> {
     let parts: Vec<&str> = topic.split('/').collect();
     let dev_idx = parts.iter().position(|&p| p == "Output")? + 1;
@@ -60,7 +67,7 @@ pub fn output_message(topic: &str, payload: &str) -> Option<(usize, Vec<u8>)> {
         return None;
     }
     let channel_display = parts[dev_idx + 1].trim_start_matches("Channel").parse::<u8>().ok()?;
-    // Channel0 clamps to 1; past 16 is refused (OR-ed into the status byte it would change the command)
+    // Channel0 clamps to 1. A channel past 16 is refused: OR-ed into the status byte, it would change the command.
     if channel_display > 16 {
         return None;
     }
@@ -82,13 +89,15 @@ pub fn output_message(topic: &str, payload: &str) -> Option<(usize, Vec<u8>)> {
     Some((port_idx, raw))
 }
 
-/// `F0 00 66 F7`: upper-case hex, one space between bytes.
+/// Gives bytes as `F0 00 66 F7`: upper-case hex, one space between bytes. Why: the SysEx payload uses this form.
 pub fn sysex_hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02X}")).collect::<Vec<_>>().join(" ")
 }
 
-/// A SysEx payload as hex (spaces optional, any case): must open with F0, close with F7 and carry only 7-bit data
-/// between. Anything else is refused rather than sent half-formed to a port.
+/// Reads a SysEx payload as hex (spaces optional, any case). It must start with F0, end with F7 and carry only 7-bit
+/// data between. Anything else is refused.
+///
+/// Why: a half-formed SysEx must not go to a port.
 pub fn parse_sysex(text: &str) -> Option<Vec<u8>> {
     let digits: String = text.chars().filter(|c| !c.is_whitespace()).collect();
     if digits.len() < 4 || !digits.len().is_multiple_of(2) {
@@ -100,8 +109,10 @@ pub fn parse_sysex(text: &str) -> Option<Vec<u8>> {
     (first == 0xF0 && last == 0xF7 && inner_ok).then_some(bytes)
 }
 
-/// Split a byte stream into whole messages (a port takes one at a time): SysEx to its F7, a status with its data
-/// bytes (running status kept), real-time bytes alone wherever they fall.
+/// Splits a byte stream into whole messages: SysEx to its F7, a status with its data bytes (running status kept),
+/// real-time bytes alone where they fall.
+///
+/// Why: a port takes one message at a time, and the analyzer writes one row for each message.
 pub fn split(bytes: &[u8]) -> Vec<Vec<u8>> {
     let mut out: Vec<Vec<u8>> = Vec::new();
     let mut cur: Vec<u8> = Vec::new();
@@ -167,8 +178,10 @@ mod tests {
     use super::*;
     use serde_json::Value;
 
+    /// The bridge's test vectors, as they are.
     const VECTORS: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/vectors/midi_wire.json"));
 
+    /// Gives a JSON array of numbers as bytes.
     fn bytes(v: &Value) -> Vec<u8> {
         v.as_array().unwrap().iter().map(|b| b.as_u64().unwrap() as u8).collect()
     }

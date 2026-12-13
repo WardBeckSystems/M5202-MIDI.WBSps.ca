@@ -29,3 +29,5 @@ With ALSA (`/dev/snd/seq`): `cargo test -p wbs-midi -- --ignored` makes the Tap'
 4. Move FADERS CH 3 by hand: CC 7 on MIDI channel 3 goes out on `WBS XTM MIDI` (and OUTPUT), an `OUT` row each; nothing comes back in as a move (`echo suppressed` if a loop sends it back).
 5. MAP Mackie HUI with a DAW's HUI surface on `WBS XTM MIDI`: the ping is answered, the DAW's faders move CH 1-8 and the console's go back. Its strip names show as SysEx rows (`HUI strip 1 "…"`).
 6. ANALYZER: NOTE off hides notes; PAUSE stops new rows; CLEAR empties it; hold a note with its off lost: `STUCK: CH 1 C4`.
+
+Last test by hand: not recorded.

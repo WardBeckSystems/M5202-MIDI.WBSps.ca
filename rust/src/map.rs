@@ -1,37 +1,48 @@
 // Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
-//! The two maps between MIDI and the console (the FADERS rack), as the XTM's browser layer had them (user,
-//! 2026-12-06: "a midi layer in the settings that maps the midi input to all the controllers and then generates an
-//! equivalent channel and value output accordingly"; "the console to be mapped to HUI ... so it generates and
-//! creates hui ... mackie hui"), now in the Tap (user, 2026-12-12: "All of these conversions and hand offs should be
-//! there").
+//! The two maps between MIDI and the console (the FADERS rack), as the XTM's browser layer had them, now in the Tap.
 //!
-//!   WBS CC   MIDI channel n = console CH BANK+n-1 (16 MIDI channels: BANK 1 = CH 1-16, BANK 9 = CH 9-24)
-//!            CC 7 FADER · CC 10 PAN · CC 12 SENS · CC 16-19 AUX 1-4 (0-127 across each control's range)
-//!            CC 20 CH ON · CC 21 SOLO · CC 22 FLT · CC 23 COMP (≥ 64 = in)
-//!   HUI      the console is a Mackie HUI surface on MIDI channel 1: strips 1-8 = CH BANK…BANK+7
-//!            faders 14-bit (B0 0z / 2z) with touch, V-pots = PAN (B0 4z deltas out, rings B0 1z in),
-//!            MUTE (= not CH ON) and SOLO switches (B0 0F zone / 2F port), ping answered (90 00 7F)
+//! The user asked for them (user, 2026-12-06: "a midi layer in the settings that maps the midi input to all the
+//! controllers and then generates an equivalent channel and value output accordingly"; "the console to be mapped to
+//! HUI ... so it generates and creates hui ... mackie hui"), and then in the Tap (user, 2026-12-12: "All of these
+//! conversions and hand offs should be there").
 //!
-//! Pure: bytes in → moves, a change → bytes out. lib.rs owns the ports, the console and the echo guard.
+//! - WBS CC: MIDI channel n = console CH BANK+n-1 (16 MIDI channels: BANK 1 = CH 1-16, BANK 9 = CH 9-24).
+//!   CC 7 FADER, CC 10 PAN, CC 12 SENS, CC 16-19 AUX 1-4 (0-127 across the range of each control).
+//!   CC 20 CH ON, CC 21 SOLO, CC 22 FLT, CC 23 COMP (≥ 64 = in).
+//! - HUI: the console is a Mackie HUI surface on MIDI channel 1: strips 1-8 = CH BANK…BANK+7. Faders 14-bit
+//!   (B0 0z / 2z) with touch. V-pots = PAN (B0 4z deltas out, rings B0 1z in). MUTE (= not CH ON) and SOLO switches
+//!   (B0 0F zone / 2F port). The ping is answered (90 00 7F).
+//!
+//! Why a separate file: the maps are one job with no I/O: bytes in → moves, a change → bytes out. layer.rs owns the
+//! console and the echo guard, and worker.rs owns the ports. Used by layer.rs, conf.rs (Map, CHANNELS) and lib.rs
+//! (the MAP table).
 
 use serde_json::{json, Value};
 
-/// The console's channels (Faders STRIPS: 1-24 the placement's, 25-48 the user's own)
+/// The console's channels (Faders STRIPS: 1-24 the placement's, 25-48 the user's own).
+///
+/// Why: the maps and the BANK check stop at the last channel.
 pub const CHANNELS: usize = 48;
+/// The fader's bottom (off), in dB. Why: the taper and the CC scale end here.
 pub const FADER_OFF: f64 = -80.0;
+/// The fader's top, in dB. Why: CC 127 and the HUI top are this level.
 pub const FADER_MAX: f64 = 0.0;
+/// The bottom of an AUX send, in dB. Why: CC 0 is this level.
 pub const AUX_OFF: f64 = -60.0;
+/// The top of an AUX send, in dB. Why: CC 127 is this level.
 pub const AUX_MAX: f64 = 10.0;
+/// The bottom of SENS, in dB. Why: CC 0 is this gain.
 pub const SENS_MIN: f64 = -20.0;
+/// The top of SENS, in dB. Why: CC 127 is this gain.
 pub const SENS_MAX: f64 = 20.0;
 
-/// The P&G fader's taper (Faders.WBSps.ca/web/faders.ts FADER_TAPER): a motor fader's travel is the cap's.
+/// The P&G fader's taper (Faders.WBSps.ca/web/faders.ts FADER_TAPER). Why: a motor fader must travel as the cap does.
 const TAPER: [(f64, f64); 11] = [
     (0.0, 1.0), (-5.0, 0.8784), (-10.0, 0.7621), (-15.0, 0.6315), (-20.0, 0.517), (-30.0, 0.3918), (-40.0, 0.2683),
     (-50.0, 0.1556), (-60.0, 0.1002), (-70.0, 0.0465), (FADER_OFF, 0.0),
 ];
 
-/// A level → where the cap sits, 0 bottom … 1 top.
+/// Gives the position of the cap for a level: 0 bottom … 1 top. Why: CC and HUI send the cap's position.
 pub fn fader_pos(db: f64) -> f64 {
     let v = db.clamp(FADER_OFF, FADER_MAX);
     for w in TAPER.windows(2) {
@@ -43,7 +54,7 @@ pub fn fader_pos(db: f64) -> f64 {
     0.0
 }
 
-/// Where the cap sits → its level, to the half dB (the bottom is off).
+/// Gives the level for a position of the cap, to the half dB (the bottom is off). Why: CC and HUI in set the level.
 pub fn fader_db(pos: f64) -> f64 {
     let p = pos.clamp(0.0, 1.0);
     for w in TAPER.windows(2) {
@@ -55,6 +66,7 @@ pub fn fader_db(pos: f64) -> f64 {
     FADER_OFF
 }
 
+/// A control of a console channel that the maps reach. Why: both maps and the echo guard name controls by it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Ctl {
     Lvl,
@@ -67,9 +79,12 @@ pub enum Ctl {
     Comp,
 }
 
+/// Each control, in CC order. Why: the console read and the CC decode walk them.
 pub const CTLS: [Ctl; 11] = [Ctl::Lvl, Ctl::Pan, Ctl::Sens, Ctl::Aux(1), Ctl::Aux(2), Ctl::Aux(3), Ctl::Aux(4), Ctl::On, Ctl::Solo, Ctl::Filt, Ctl::Comp];
 
+/// What each control is, and its scales.
 impl Ctl {
+    /// Gives the WBS CC number of the control. Why: the CC map sends and reads it.
     pub fn cc(self) -> u8 {
         match self {
             Ctl::Lvl => 7,
@@ -82,9 +97,11 @@ impl Ctl {
             Ctl::Comp => 23,
         }
     }
+    /// Gives the control of a WBS CC number. Why: the CC map reads it.
     pub fn from_cc(cc: u8) -> Option<Ctl> {
         CTLS.into_iter().find(|c| c.cc() == cc)
     }
+    /// Gives the name of the control as the console shows it. Why: the log and the analyzer rows name it.
     pub fn name(self) -> String {
         match self {
             Ctl::Lvl => "FADER".into(),
@@ -97,9 +114,11 @@ impl Ctl {
             Ctl::Comp => "COMP".into(),
         }
     }
+    /// Tells if the control is a switch (in / out). Why: a switch reads ≥ 64 as in.
     pub fn switch(self) -> bool {
         matches!(self, Ctl::On | Ctl::Solo | Ctl::Filt | Ctl::Comp)
     }
+    /// Gives the range of a linear control, or None (the fader has a taper, a switch has two values).
     fn range(self) -> Option<(f64, f64)> {
         match self {
             Ctl::Pan => Some((-1.0, 1.0)),
@@ -108,7 +127,7 @@ impl Ctl {
             _ => None,
         }
     }
-    /// Its value in one channel of GET /api/faders (`channels[n]`).
+    /// Gives its value in one channel of GET /api/faders (`channels[n]`). Why: the console read compares it.
     pub fn read(self, c: &Value) -> Option<f64> {
         let b = |k: &str| c.get(k).and_then(Value::as_bool).map(|b| b as u8 as f64);
         match self {
@@ -122,7 +141,7 @@ impl Ctl {
             Ctl::Comp => b("comp"),
         }
     }
-    /// The POST /api/faders body that sets it.
+    /// Gives the POST /api/faders body that sets it. Why: MIDI in sets the console with it.
     pub fn body(self, ch: usize, v: f64) -> Value {
         match self {
             Ctl::Aux(k) => json!({"ch": ch, "aux": k, "level_db": v}),
@@ -135,6 +154,7 @@ impl Ctl {
             Ctl::Comp => json!({"ch": ch, "comp": v >= 0.5}),
         }
     }
+    /// Gives a value as text (IN / OUT, a pan, dB). Why: the log and the analyzer rows show it.
     pub fn fmt(self, v: f64) -> String {
         if self.switch() {
             (if v >= 0.5 { "IN" } else { "OUT" }).into()
@@ -144,7 +164,7 @@ impl Ctl {
             format!("{v:.1} dB")
         }
     }
-    /// A value → 0 … 1 (the fader: where the cap sits)
+    /// Gives a value as 0 … 1 (for the fader: where the cap sits). Why: CC and HUI out scale it.
     pub fn to_unit(self, v: f64) -> f64 {
         match (self, self.range()) {
             (Ctl::Lvl, _) => fader_pos(v),
@@ -152,6 +172,7 @@ impl Ctl {
             _ => v,
         }
     }
+    /// Gives the value of 0 … 1. Why: CC and HUI in scale it back.
     pub fn from_unit(self, u: f64) -> f64 {
         match (self, self.range()) {
             (Ctl::Lvl, _) => fader_db(u),
@@ -161,6 +182,7 @@ impl Ctl {
     }
 }
 
+/// The map in use: WBS CC or Mackie HUI. Why: the setting MAP picks it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum Map {
     #[default]
@@ -168,13 +190,16 @@ pub enum Map {
     Hui,
 }
 
+/// The keys and widths of the maps.
 impl Map {
+    /// Gives the key of the map in the API ("cc", "hui"). Why: the API and midi.json name it so.
     pub fn key(self) -> &'static str {
         match self {
             Map::Cc => "cc",
             Map::Hui => "hui",
         }
     }
+    /// Gives the map of a key, or None. Why: the API and midi.json read it.
     pub fn of(s: &str) -> Option<Map> {
         match s {
             "cc" => Some(Map::Cc),
@@ -182,7 +207,7 @@ impl Map {
             _ => None,
         }
     }
-    /// The channels a bank reaches: CC 16 MIDI channels, HUI 8 strips.
+    /// Gives the number of channels that a bank reaches: CC 16 MIDI channels, HUI 8 strips. Why: encode stops there.
     pub fn width(self) -> usize {
         match self {
             Map::Cc => 16,
@@ -191,7 +216,9 @@ impl Map {
     }
 }
 
-/// A HUI host's state across messages: the zone it addressed, each fader's MSB.
+/// The state of a HUI host between messages: the zone that it addressed, and the MSB of each fader.
+///
+/// Why: a HUI switch and a 14-bit fader take two messages.
 #[derive(Clone, Debug, Default)]
 pub struct Hui {
     zone: Option<u8>,
@@ -199,15 +226,17 @@ pub struct Hui {
 }
 
 /// What one message asks of the console: moves (CH, control, value), bytes to answer with, and what it was.
+///
+/// Why: decode gives it to layer.rs, which moves the console and answers.
 #[derive(Debug, Default, PartialEq)]
 pub struct Decoded {
     pub moves: Vec<(usize, Ctl, f64)>,
     pub reply: Vec<u8>,
-    /// why nothing moved ("" when something did)
+    /// Why nothing moved ("" when something did).
     pub note: &'static str,
 }
 
-/// One message in → what the console does.
+/// Gives what the console does for one message in. Why: layer.rs calls it for each message.
 pub fn decode(map: Map, bank: usize, hui: &mut Hui, d: &[u8]) -> Decoded {
     let mut r = Decoded::default();
     if d.len() < 2 {
@@ -227,7 +256,7 @@ pub fn decode(map: Map, bank: usize, hui: &mut Hui, d: &[u8]) -> Decoded {
         }
         Map::Hui => {
             if st == 0x90 && a == 0 && b == 0 {
-                r.reply = vec![0x90, 0x00, 0x7F]; // ping → I am here
+                r.reply = vec![0x90, 0x00, 0x7F]; // The ping: answer "I am here".
                 r.note = "ping answered";
                 return r;
             }
@@ -237,7 +266,7 @@ pub fn decode(map: Map, bank: usize, hui: &mut Hui, d: &[u8]) -> Decoded {
             }
             match a {
                 0x00..=0x07 => {
-                    hui.msb[a as usize] = b; // fader MSB: the LSB is the move
+                    hui.msb[a as usize] = b; // The fader MSB. The LSB is the move.
                     r.note = "fader MSB";
                 }
                 0x20..=0x27 => {
@@ -248,7 +277,7 @@ pub fn decode(map: Map, bank: usize, hui: &mut Hui, d: &[u8]) -> Decoded {
                     }
                 }
                 0x10..=0x17 => {
-                    let pos = b & 0x0F; // V-pot ring: the pan
+                    let pos = b & 0x0F; // The V-pot ring: the pan.
                     if (1..=11).contains(&pos) && ch_ok(bank + (a - 0x10) as usize) {
                         r.moves.push((bank + (a - 0x10) as usize, Ctl::Pan, (pos as f64 - 6.0) / 5.0));
                     } else {
@@ -256,7 +285,7 @@ pub fn decode(map: Map, bank: usize, hui: &mut Hui, d: &[u8]) -> Decoded {
                     }
                 }
                 0x0C => {
-                    hui.zone = Some(b); // LED zone
+                    hui.zone = Some(b); // The LED zone.
                     r.note = "LED zone";
                 }
                 0x2C => match hui.zone.filter(|z| *z <= 7) {
@@ -277,17 +306,19 @@ pub fn decode(map: Map, bank: usize, hui: &mut Hui, d: &[u8]) -> Decoded {
     r
 }
 
-/// The bytes that press a HUI switch on strip `z` (zone, port down, zone, port up).
+/// Gives the bytes that press a HUI switch on strip `z` (zone, port down, zone, port up). Why: MUTE and SOLO out.
 fn press(z: u8, port: u8) -> Vec<u8> {
     vec![0xB0, 0x0F, z, 0xB0, 0x2F, 0x40 | port, 0xB0, 0x0F, z, 0xB0, 0x2F, port]
 }
-/// A HUI fader touched / let go.
+/// Gives the bytes of a HUI fader touched or released. Why: a HUI host moves a fader only while it is touched.
 pub fn touch(z: u8, on: bool) -> Vec<u8> {
     vec![0xB0, 0x0F, z, 0xB0, 0x2F, if on { 0x40 } else { 0x00 }]
 }
 
-/// One console change → the bytes out (empty when the map has nothing for it). For a HUI fader the caller adds the
-/// touch (touch(z, true) first, touch(z, false) once it rests).
+/// Gives the bytes out for one console change (empty when the map has nothing for it). For a HUI fader, the caller
+/// adds the touch (touch(z, true) first, touch(z, false) when it stops).
+///
+/// Why: layer.rs sends each console change with it.
 pub fn encode(map: Map, bank: usize, ch: usize, k: Ctl, v: f64, prev: f64) -> Vec<u8> {
     let Some(off) = ch.checked_sub(bank).filter(|o| *o < map.width()) else { return Vec::new() };
     match map {
@@ -315,7 +346,7 @@ pub fn encode(map: Map, bank: usize, ch: usize, k: Ctl, v: f64, prev: f64) -> Ve
     }
 }
 
-/// The map as words, for the face's MAP screen.
+/// Gives the map as words. Why: the face's MAP screen shows it.
 pub fn table(map: Map, bank: usize) -> String {
     match map {
         Map::Cc => {
@@ -368,7 +399,7 @@ mod tests {
         assert_eq!(encode(Map::Cc, 1, 1, Ctl::On, 1.0, 0.0), vec![0xB0, 20, 127]);
         assert_eq!(encode(Map::Cc, 1, 17, Ctl::On, 1.0, 0.0), Vec::<u8>::new(), "CH 17 is past the 16 MIDI channels of bank 1");
         assert_eq!(encode(Map::Cc, 9, 24, Ctl::Pan, 0.0, 0.5), vec![0xBF, 10, 64]);
-        // a value through CC and back lands where it was (to the step)
+        // A value through CC and back comes to where it was (to the step).
         let mut h = Hui::default();
         for k in CTLS {
             let v = k.from_unit(0.5);

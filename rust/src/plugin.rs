@@ -1,23 +1,32 @@
 // Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
-//! MIDI plugs in /api/midi and /api/midi/analyzer, declares its parameters (IS-07, IS-12, ST 2138, the API card) and
-//! starts its worker.
+//! The plugin of MIDI: it plugs in /api/midi and /api/midi/analyzer, declares its parameters (IS-07, IS-12, ST 2138,
+//! the API card) and starts its worker.
+//!
+//! Why a separate file: the connection to the Tap host is one job, apart from the layer. Used by the Tap host
+//! (plug, through lib.rs) and by the test below.
 
 use wbs_plugin::reply::loads_obj;
 use wbs_plugin::{json_reply, Plugin, RouteResult};
 
+/// The MIDI plugin. Why: the host calls it for its name, devices, start and routes.
 struct Midi;
 
+/// The plugin contract of MIDI.
 impl Plugin for Midi {
     wbs_plugin::endpoints!();
+    /// Gives the plugin's name. Why: the host lists it.
     fn name(&self) -> &'static str {
         "midi"
     }
+    /// Gives the layer and the analyzer as devices. Why: GET /api/plugins, IS-12 and ST 2138 show them.
     fn devices(&self) -> Vec<wbs_plugin::Device> {
         crate::devices()
     }
+    /// Starts the worker. Why: the host starts each plugin once.
     fn start(&self) {
         crate::start();
     }
+    /// Answers GET /api/midi and /api/midi/analyzer. Why: the faces poll them.
     fn get(&self, path: &str, query: &str) -> Option<RouteResult> {
         match path {
             "/api/midi" => Some(Ok(json_reply(&crate::status()))),
@@ -25,6 +34,7 @@ impl Plugin for Midi {
             _ => None,
         }
     }
+    /// Answers POST /api/midi and /api/midi/analyzer. Why: the faces and the parameters set them.
     fn post(&self, path: &str, body: &str) -> Option<RouteResult> {
         match path {
             "/api/midi" => Some(loads_obj(body).and_then(|d| crate::control(&d)).map(|v| json_reply(&v))),
@@ -34,13 +44,15 @@ impl Plugin for Midi {
     }
 }
 
-/// Plug MIDI into the host.
+/// Plugs MIDI into the host, with its parameters. Why: the Tap host calls it when it starts.
 pub fn plug() {
     wbs_plugin::register(&Midi);
     wbs_plugin::params::declare(params());
 }
 
-/// The layer's settings and the analyzer's keys, as parameters.
+/// Gives the layer's settings and the analyzer's keys, as parameters.
+///
+/// Why: IS-07, IS-12, ST 2138 and the API card read and set them.
 pub fn params() -> Vec<wbs_plugin::params::Param> {
     use wbs_plugin::params::Param;
     const M: &str = "midi";
@@ -60,6 +72,7 @@ pub fn params() -> Vec<wbs_plugin::params::Param> {
 #[cfg(test)]
 mod tests {
     #[test]
+    /// Each parameter reads a value, and its body parses.
     fn every_parameter_reads_a_value_and_its_body_parses() {
         let st = crate::status();
         let an = crate::analyzer::snapshot(u64::MAX);

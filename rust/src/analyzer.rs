@@ -1,15 +1,19 @@
 // Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
-//! The MIDI ANALYZER (user, 2026-12-12: "the midi needs an analyzer as well"): every message on every port, in and
+//! The MIDI ANALYZER (user, 2026-12-12: "the midi needs an analyzer as well"): each message on each port, in and
 //! out, as the Tap heard or sent it, decoded, with what the XTM did with it. The face only shows it.
 //!
 //! - A ring of rows, never more than five minutes (the house rule: analyzers never hold more than 5 min), nor more
 //!   than ROWS_MAX rows (a clock at 24 ppqn is 48 a second per port).
-//! - Per port: messages a second, last seen, clock and active sensing present, traffic per channel (counts and the
-//!   last time, for the face's 16 lamps), stuck notes (a note on with no off yet).
+//! - For each port: messages a second, last seen, clock and active sensing present, traffic on each channel (counts
+//!   and the last time, for the face's 16 lamps), stuck notes (a note on with no off yet).
 //!
 //! GET  /api/midi/analyzer?since=<µs>   {now, paused, filter, rows: [{t, port, dir, raw, type, kind, channel, data,
 //!                                       note, cc, path, payload, did}], next, ports: [stats], lamps: [µs ×16], stuck}
 //! POST /api/midi/analyzer               {"clear": true} | {"pause": true|false} | {"filter": {"port", "channel", "type"}}
+
+//!
+//! Why a separate file: the analyzer is one job, apart from the layer. Used by layer.rs and worker.rs (record),
+//! lib.rs (snapshot, now_us) and plugin.rs (control, snapshot).
 
 use crate::wire;
 use serde_json::{json, Map as Obj, Value};
@@ -17,13 +21,16 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::{Mutex, MutexGuard, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+/// The longest time that a row is kept, in µs. Why: analyzers never hold more than 5 minutes.
 pub const KEEP_US: u64 = 5 * 60 * 1_000_000;
+/// The most rows kept. Why: a clock at 24 ppqn is 48 messages a second on each port.
 pub const ROWS_MAX: usize = 60_000;
-/// the most rows one GET returns (the newest)
+/// The most rows that one GET returns (the newest). Why: one poll must stay small.
 pub const PAGE: usize = 400;
-/// the filter keys of the face
+/// The filter keys of the face. Why: POST filter.type accepts only these.
 pub const KINDS: [&str; 7] = ["note", "cc", "pb", "pc", "sysex", "clock", "other"];
 
+/// The direction of a message. Why: each row and the counts of each port tell in from out.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Dir {
     In,
@@ -31,6 +38,7 @@ pub enum Dir {
 }
 
 impl Dir {
+    /// Gives the key in the API ("in", "out"). Why: each row names its direction so.
     fn key(self) -> &'static str {
         match self {
             Dir::In => "in",
@@ -39,6 +47,7 @@ impl Dir {
     }
 }
 
+/// One message on a port, with the time in µs and what the XTM did with it. Why: the ring keeps rows.
 #[derive(Clone, Debug)]
 pub struct Row {
     pub t: u64,
@@ -48,6 +57,7 @@ pub struct Row {
     pub did: String,
 }
 
+/// The counts of one port. Why: the face shows the rate, the clock, the 16 channel lamps and the stuck notes.
 #[derive(Clone, Debug, Default)]
 struct Stats {
     msgs_in: u64,
@@ -61,6 +71,7 @@ struct Stats {
     stuck: BTreeSet<(u8, u8)>,
 }
 
+/// The face's filter: a port, a channel (0 = all), the kinds (empty = all). Why: a GET gives only the rows that pass.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Filter {
     pub port: String,
@@ -68,7 +79,9 @@ pub struct Filter {
     pub kinds: Vec<String>,
 }
 
+/// The test of a row against the filter.
 impl Filter {
+    /// Tells if a row passes the filter. Why: snapshot uses it.
     fn passes(&self, r: &Row) -> bool {
         if !self.port.is_empty() && r.port != self.port {
             return false;
@@ -81,6 +94,7 @@ impl Filter {
     }
 }
 
+/// The analyzer: the ring of rows, the counts of each port, pause and filter. Why: one lock holds all of it.
 #[derive(Default)]
 struct Analyzer {
     rows: VecDeque<Row>,
@@ -90,16 +104,20 @@ struct Analyzer {
     last_t: u64,
 }
 
+/// Gives the analyzer, locked. Why: the inputs' threads, the worker and the API share it.
 fn an() -> MutexGuard<'static, Analyzer> {
     static A: OnceLock<Mutex<Analyzer>> = OnceLock::new();
     A.get_or_init(Default::default).lock().unwrap_or_else(|e| e.into_inner())
 }
 
+/// Gives the time now in µs since 1970. Why: rows and `since` use this clock.
 pub fn now_us() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_micros() as u64).unwrap_or(0)
 }
 
-/// One message on a port, and what the XTM did with it.
+/// Records one message on a port, and what the XTM did with it. The counts go on while paused; rows do not.
+///
+/// Why: each message in and out goes through it.
 pub fn record(port: &str, dir: Dir, bytes: &[u8], did: impl Into<String>) {
     let mut a = an();
     let t = now_us().max(a.last_t + 1);
@@ -112,13 +130,14 @@ pub fn record(port: &str, dir: Dir, bytes: &[u8], did: impl Into<String>) {
     prune(&mut a.rows, t);
 }
 
-/// Five minutes, ROWS_MAX rows: the oldest go.
+/// Removes the oldest rows past five minutes or ROWS_MAX. Why: the house rule of 5 minutes.
 fn prune(rows: &mut VecDeque<Row>, t: u64) {
     while rows.len() > ROWS_MAX || rows.front().is_some_and(|r| r.t + KEEP_US < t) {
         rows.pop_front();
     }
 }
 
+/// Adds one message to the counts of its port. Why: record calls it, also while paused.
 fn note_stats(s: &mut Stats, dir: Dir, b: &[u8], t: u64) {
     match dir {
         Dir::In => s.msgs_in += 1,
@@ -150,26 +169,27 @@ fn note_stats(s: &mut Stats, dir: Dir, b: &[u8], t: u64) {
     }
 }
 
-/// What one message is.
+/// What one message is. Why: each row and the filter show it.
 #[derive(Debug, PartialEq)]
 pub struct Decoded {
     pub ty: &'static str,
     pub kind: &'static str,
-    /// 1-16, 0 for a system message
+    /// 1-16, 0 for a system message.
     pub channel: u8,
     pub data: String,
     pub note: String,
     pub cc: String,
 }
 
+/// The note names of an octave.
 const NAMES: [&str; 12] = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 
-/// 60 = C4 (middle C)
+/// Gives the name of a note: 60 = C4 (middle C). Why: rows and stuck notes show it.
 pub fn note_name(n: u8) -> String {
     format!("{}{}", NAMES[n as usize % 12], n as i32 / 12 - 1)
 }
 
-/// The controllers the MIDI 1.0 specification names.
+/// Gives the name of a controller as the MIDI 1.0 specification names it. Why: each CC row shows it.
 pub fn cc_name(cc: u8) -> &'static str {
     match cc {
         0 => "Bank Select",
@@ -218,7 +238,9 @@ pub fn cc_name(cc: u8) -> &'static str {
     }
 }
 
-/// A HUI / MCU SysEx (F0 00 00 66 <model> …) as words: the strip, LCD or time code text.
+/// Gives a HUI or MCU SysEx (F0 00 00 66 <model> …) as words: the strip, LCD or time code text.
+///
+/// Why: the analyzer shows what a surface writes on its screen.
 pub fn surface_text(b: &[u8]) -> Option<String> {
     if b.len() < 7 || b[..4] != [0xF0, 0x00, 0x00, 0x66] {
         return None;
@@ -233,6 +255,7 @@ pub fn surface_text(b: &[u8]) -> Option<String> {
     }
 }
 
+/// Gives what one message is. Why: each row, the filter and the counts use it.
 pub fn decode(b: &[u8]) -> Decoded {
     let mut d = Decoded { ty: "EMPTY", kind: "other", channel: 0, data: String::new(), note: String::new(), cc: String::new() };
     let Some(&st) = b.first() else { return d };
@@ -289,6 +312,7 @@ pub fn decode(b: &[u8]) -> Decoded {
     d
 }
 
+/// Gives one row as the API sends it. Why: snapshot sends each row so.
 fn row_json(r: &Row) -> Value {
     let d = decode(&r.bytes);
     let (path, payload) = wire::input_message(&r.bytes).unwrap_or_default();
@@ -296,11 +320,14 @@ fn row_json(r: &Row) -> Value {
         "channel": d.channel, "data": d.data, "note": d.note, "cc": d.cc, "path": path, "payload": payload, "did": r.did})
 }
 
+/// Gives the stuck notes of a port as words. Why: the face shows them.
 fn stuck_names(s: &Stats) -> Vec<String> {
     s.stuck.iter().map(|(c, n)| format!("CH {} {}", c + 1, note_name(*n))).collect()
 }
 
-/// GET /api/midi/analyzer
+/// Gives the reply of GET /api/midi/analyzer: the rows after `since` that pass the filter, and the counts.
+///
+/// Why: the analyzer face polls it, and plugin.rs reads its parameters from it.
 pub fn snapshot(since: u64) -> Value {
     let mut a = an();
     let now = now_us();
@@ -330,7 +357,9 @@ pub fn snapshot(since: u64) -> Value {
         "ports": ports, "lamps": lamps, "stuck": stuck})
 }
 
-/// POST /api/midi/analyzer
+/// Applies POST /api/midi/analyzer: clear, pause or filter.
+///
+/// Why: the face's keys and the parameters change the analyzer through it.
 pub fn control(d: &Obj<String, Value>) -> Result<Value, String> {
     let mut done = false;
     if d.get("clear").and_then(Value::as_bool) == Some(true) {
@@ -372,6 +401,7 @@ pub fn control(d: &Obj<String, Value>) -> Result<Value, String> {
     Ok(snapshot(u64::MAX))
 }
 
+/// Empties the analyzer. Why: each test starts with no rows.
 #[cfg(test)]
 pub(crate) fn reset() {
     let mut a = an();
@@ -422,10 +452,10 @@ mod tests {
         assert_eq!(kb["clock"], true);
         assert_eq!(kb["sense"], false);
         assert_eq!(kb["channels"][1], 1);
-        // since: only what is new
+        // since: only what is new.
         let next = s["next"].as_u64().unwrap();
         assert!(snapshot(next)["rows"].as_array().unwrap().is_empty());
-        // the filter
+        // The filter.
         let mut f = Obj::new();
         f.insert("filter".into(), json!({"port": "KB", "type": ["note"]}));
         control(&f).unwrap();
@@ -436,7 +466,7 @@ mod tests {
         f.insert("filter".into(), json!({"port": "", "channel": 1, "type": ""}));
         control(&f).unwrap();
         assert_eq!(snapshot(0)["rows"].as_array().unwrap().len(), 3, "CH 1: two notes and the CC");
-        // pause: stats go on, rows do not
+        // Pause: the counts go on, the rows do not.
         let mut p = Obj::new();
         p.insert("pause".into(), json!(true));
         control(&p).unwrap();

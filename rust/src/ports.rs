@@ -12,37 +12,45 @@
 //!   list shows it beside the hardware; attaching to it opens another, and the set grows on every pass. Every client
 //!   the Tap opens is named "WBS XTM MIDI…", and that prefix is left out.
 //! - The port set is compared, not just read: the inputs are attached again only when it changes.
+//!
+//! Why a separate file: the scans and their curves are one job, apart from the attach (worker.rs). Used by worker.rs
+//! (scans, Pace, Found), lib.rs (Ports, OWN) and layer.rs (OWN).
 
 use midir::{MidiInput, MidiOutput};
 use std::time::Duration;
 
-/// The Tap's own client / port name (user, 2026-12-12: the TAP's own virtual ports, "WBS XTM MIDI").
+/// The Tap's own client and port name (user, 2026-12-12: the TAP's own virtual ports, "WBS XTM MIDI").
+///
+/// Why: each client that the Tap opens has this prefix, so the scans can leave them out.
 pub const OWN: &str = "WBS XTM MIDI";
 
-/// A port this Tap opened itself, and so not a device.
+/// Tells if this Tap opened the port itself (and so it is not a device). Why: the Tap must not discover itself.
 pub fn is_own_port(name: &str) -> bool {
     name.starts_with(OWN)
 }
 
+/// The input and output ports found. Why: the worker compares the set and attaches again only on a change.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Ports {
     pub inputs: Vec<String>,
     pub outputs: Vec<String>,
 }
 
-/// The input ports, or why the input side could not be asked.
+/// Gives the input ports, or why the input side could not be asked. Why: the worker scans with it.
 pub fn scan_inputs() -> Result<Vec<String>, String> {
     let m = MidiInput::new(&format!("{OWN} list")).map_err(|e| e.to_string())?;
     Ok(m.ports().iter().filter_map(|p| m.port_name(p).ok()).filter(|n| !is_own_port(n)).collect())
 }
 
-/// The output ports, or why the output side could not be asked.
+/// Gives the output ports, or why the output side could not be asked. Why: the worker scans with it.
 pub fn scan_outputs() -> Result<Vec<String>, String> {
     let m = MidiOutput::new(&format!("{OWN} list")).map_err(|e| e.to_string())?;
     Ok(m.ports().iter().filter_map(|p| m.port_name(p).ok()).filter(|n| !is_own_port(n)).collect())
 }
 
-/// One sentence about a scan, saying which of the two facts was measured (APK scan::describe).
+/// Gives one sentence about a scan that says which of the two facts was measured (APK scan::describe).
+///
+/// Why: the face shows it as the scan line.
 pub fn describe(inputs: &Result<Vec<String>, String>, outputs: &Result<Vec<String>, String>) -> String {
     match (inputs, outputs) {
         (Ok(i), Ok(o)) => format!("{} in, {} out", i.len(), o.len()),
@@ -53,40 +61,47 @@ pub fn describe(inputs: &Result<Vec<String>, String>, outputs: &Result<Vec<Strin
     }
 }
 
-/// Neither side could be opened: the subsystem is absent, not idle.
+/// Tells if neither side could be opened: the subsystem is absent, not idle. Why: the long curve applies then.
 pub fn subsystem_absent(inputs: &Result<Vec<String>, String>, outputs: &Result<Vec<String>, String>) -> bool {
     inputs.is_err() && outputs.is_err()
 }
 
+/// The first wait when the subsystem is there and nothing is plugged in. Why: a keyboard plugged in shows soon.
 pub const TRANSIENT_FLOOR: Duration = Duration::from_millis(250);
+/// The longest wait on the short curve, and the watch period of a set that is there.
 pub const TRANSIENT_CEILING: Duration = Duration::from_secs(5);
+/// The first wait when there is no MIDI subsystem. Why: it will not fix itself soon.
 pub const REFUSAL_FLOOR: Duration = Duration::from_secs(2);
+/// The longest wait on the long curve.
 pub const REFUSAL_CEILING: Duration = Duration::from_secs(60);
 
-/// When to ask again, from what the last scan found.
+/// When to ask again, from what the last scan found. Why: the worker paces its scans with it.
 #[derive(Debug, Clone)]
 pub struct Pace {
     next: Duration,
 }
 
+/// Starts on the short curve's floor.
 impl Default for Pace {
     fn default() -> Self {
         Pace { next: TRANSIENT_FLOOR }
     }
 }
 
+/// What a scan found. Why: it picks the curve for the next wait.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Found {
-    /// ports there: watch at the ceiling
+    /// Ports are there: watch at the ceiling.
     Ports,
-    /// the subsystem there, nothing plugged in
+    /// The subsystem is there, nothing is plugged in.
     Empty,
-    /// no MIDI subsystem
+    /// No MIDI subsystem.
     Absent,
 }
 
+/// The two retry curves.
 impl Pace {
-    /// The wait before the next scan, after one that found `f`.
+    /// Gives the wait before the next scan, after a scan that found `f`. Why: the worker sleeps for it.
     pub fn after(&mut self, f: Found) -> Duration {
         let (floor, ceil) = match f {
             Found::Ports => {
@@ -106,6 +121,7 @@ impl Pace {
 mod tests {
     use super::*;
 
+    /// Gives the error of a missing ALSA sequencer.
     fn gone() -> Result<Vec<String>, String> {
         Err("ALSA sequencer not available".into())
     }

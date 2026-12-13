@@ -33,25 +33,31 @@ The face: 16 channel lamps (click one: that channel alone), PORT, filter keys NO
 | Call | What |
 |---|---|
 | `GET /api/midi` | `{on, map, bank, in, out, ins, outs, virtual, attached, scan, absent, table, log}` |
-| `POST /api/midi` | any of `{"on": bool, "map": "cc" \| "hui", "bank": 1-17, "in": "*" \| "" \| name, "out": "" \| name}` |
+| `POST /api/midi` | any of `{"on": bool, "map": "cc" \| "hui", "bank": 1-41 (the first CH), "in": "*" \| "" \| name, "out": "" \| name}` |
 | `POST /api/midi` | `{"send": {"topic": "Output/Dev0/Channel1/Note/60", "payload": "100"}}`: one message in the wire grammar (Dev0 = the layer's outputs, Dev n = the n-th of `outs`); SysEx as `Output/Dev0/SysEx` with `"F0 … F7"` |
 | `GET /api/midi/analyzer?since=<µs>` | `{now, paused, filter, rows, next, ports, lamps, stuck}` (without `since`: the stats alone) |
 | `POST /api/midi/analyzer` | `{"clear": true}`, `{"pause": bool}`, `{"filter": {"port": name \| "", "channel": 0-16, "type": ["note", "cc", "pb", "pc", "sysex", "clock", "other"]}}` |
 
 Saved in `midi.json` beside the Tap's log (`WBS_MIDI_FILE` over it). The settings and the analyzer's PAUSE and CLEAR are parameters (`midi/…`), so NMOS IS-12, ST 2138, IS-07 and the API card reach them; the layer and the analyzer are devices of the plugin.
 
-## Layout
+## Files
 
 | Path | What |
 |---|---|
-| `web/index.ts` | `MidiView`: the MIDI module and the MIDI ANALYZER |
+| `web/index.ts` | `MidiView`: the MIDI module and the MIDI ANALYZER, mounted by the XTM's CONTROL ▸ MIDI tab |
 | `web/midi.css` | their faces, in the theme's tokens |
-| `rust/src/lib.rs` | the layer: settings, the worker, the conversions, the API |
+| `rust/build.rs` | writes the endpoint catalogue that `wbs_plugin::endpoints!()` reads |
+| `rust/src/lib.rs` | the shared state, the log and the API (`status`, `control`, the send by hand, `analyzer_status`, `devices`) |
+| `rust/src/conf.rs` | the settings (`Conf`), their checks and `midi.json` |
+| `rust/src/layer.rs` | the conversions: MIDI in moves the console, a console change goes out, the echo guard, the HUI touch |
+| `rust/src/worker.rs` | the worker thread: the scans on their curves, the Tap's own pair, the inputs and output attached |
 | `rust/src/map.rs` | WBS CC and Mackie HUI, both ways |
 | `rust/src/ports.rs` | the port lists, the retry curves, `is_own_port` |
 | `rust/src/wire.rs` | the grammar of one message, both ways |
 | `rust/src/analyzer.rs` | the ring, the decoding, the stats |
+| `rust/src/plugin.rs` | the plugin: routes, parameters, start |
 | `rust/vectors/midi_wire.json` | the wire grammar's test vectors |
+| `test/module-test.json` | what `node tools/module-test.mjs MIDI.WBSps.ca` checks |
 
 ## Credit
 

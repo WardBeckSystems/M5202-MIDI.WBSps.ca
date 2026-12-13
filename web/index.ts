@@ -1,38 +1,50 @@
 /*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
 /**
- * MIDI, a tab of CONTROL (user, 2026-12-12: "this midi stuff now moves to the control modules"; "All of these
+ * MIDI, a tab of CONTROL: the faces of the TAP's MIDI layer and of the MIDI ANALYZER.
+ *
+ * Why: the user asked for it (user, 2026-12-12: "this midi stuff now moves to the control modules"; "All of these
  * conversions and hand offs should be there", in the TAP; "all the modules do is control the tap portions that drive
  * it"; "the midi needs an analyzer as well"). The TAP does the work (this repo's rust/: GET / POST /api/midi and
- * /api/midi/analyzer); these two modules only show and set it.
+ * /api/midi/analyzer). These two modules only show and set it.
  *
- *   MIDI            ON, INPUT, OUTPUT, MAP (WBS CC | Mackie HUI), BANK; the map, the TAP's last lines. The TAP's own
- *                   ports, "WBS XTM MIDI", are there while it is on.
- *   MIDI ANALYZER   16 channel lamps (click one: that channel alone), PORT, filter keys NOTE CC PB PC SYSEX CLOCK,
- *                   PAUSE, CLEAR, the stuck notes, every message decoded on the paper strip with what the XTM did.
+ * - MIDI: ON, INPUT, OUTPUT, MAP (WBS CC | Mackie HUI), BANK; the map and the TAP's last log lines. The TAP's own
+ *   ports, "WBS XTM MIDI", are there while it is on.
+ * - MIDI ANALYZER: 16 channel lamps (click one: only that channel), PORT, filter keys NOTE CC PB PC SYSEX CLOCK,
+ *   PAUSE, CLEAR, the stuck notes, and each message decoded on the paper strip with what the XTM did.
  *
- * Polled only while shown.
+ * The face polls only while it is shown. Used by the XTM's src/views/discovery-view.ts (the MIDI tab of CONTROL).
  */
 
 import { ShownTimer } from '../../src/modules/visible-loop';
 import { registerApiHover, type ApiTarget } from '../../src/app/api-hover';
 
+/** The TAP's address. Why: the face reads and sets the TAP's MIDI layer. */
 const DAEMON = 'http://localhost:8467';
+/** The poll period of the MIDI module (ms). Why: the settings and the port lists change slowly. */
 const POLL_MS = 1000;
+/** The poll period of the analyzer (ms). Why: the strip and the lamps must follow the traffic. */
 const AN_MS = 250;
-/** rows kept on the strip (the TAP keeps five minutes) */
+/** The rows kept on the strip (the TAP keeps five minutes). Why: the page must stay small. */
 const STRIP_ROWS = 400;
-/** a channel lamp stays lit this long after its last message (µs) */
+/** A channel lamp stays lit this long after its last message (µs). Why: one short message must show. */
 const LIT_US = 300_000;
+/** The analyzer's filter keys: (key, label). Why: build makes one key for each. */
 const KINDS: [string, string][] = [['note', 'NOTE'], ['cc', 'CC'], ['pb', 'PB'], ['pc', 'PC'], ['sysex', 'SYSEX'], ['clock', 'CLOCK']];
 
+/** Escapes text for HTML. Why: port names and decoded data go into the page. */
 const esc = (v: unknown) =>
   String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 
+/** The reply of GET /api/midi. Why: the face shows it. */
 interface Midi { on: boolean; map: 'cc' | 'hui'; bank: number; in: string; out: string; ins: string[]; outs: string[]; virtual: string | null; scan: string; absent: boolean; table: string; log: string[] }
+/** One analyzer row, as GET /api/midi/analyzer gives it. Why: the strip shows each. */
 interface Row { t: number; port: string; dir: 'in' | 'out'; raw: string; type: string; kind: string; channel: number; data: string; did: string }
+/** The counts of one port, as the analyzer gives them. Why: the PORT line shows them. */
 interface PortStats { port: string; in: number; out: number; per_s: number; last: number; clock: boolean; sense: boolean; stuck: string[] }
+/** The reply of GET /api/midi/analyzer. Why: the analyzer face shows it. */
 interface Analyzer { now: number; paused: boolean; filter: { port: string; channel: number; type: string[] }; rows: Row[]; next: number; ports: PortStats[]; lamps: number[]; stuck: string[] }
 
+/** The MIDI and MIDI ANALYZER modules. Why: the CONTROL rack mounts them in one element. */
 export class MidiView {
   private d: Midi | null = null;
   private a: Analyzer | null = null;
@@ -40,8 +52,10 @@ export class MidiView {
   private since = 0;
   private optKey = '';
 
+  /** Keeps the element that the view draws in. Why: build draws in it. */
   constructor(private el: HTMLElement) {}
 
+  /** Draws both modules, connects the keys and starts the polls. Why: the CONTROL rack calls it once. */
   build(): this {
     const sel = (id: string, label: string) =>
       `<div class="drawer-row"><label for="${id}">${label}</label><select id="${id}" class="ctrl-select"></select></div>`;
@@ -80,8 +94,10 @@ export class MidiView {
     return this;
   }
 
+  /** Gives the element for a selector in this view. Why: each paint step finds its element so. */
   private q<T extends HTMLElement>(s: string): T { return this.el.querySelector<T>(s)!; }
 
+  /** Reads GET /api/midi and paints the MIDI module. Why: its timer calls it while the module is shown. */
   private poll(): void {
     fetch(`${DAEMON}/api/midi`, { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
@@ -89,16 +105,19 @@ export class MidiView {
       .catch(() => { this.online = false; this.d = null; this.render(); });
   }
 
+  /** Posts JSON to the TAP. Gives the reply, or null. Why: each key goes through it. */
   private post(path: string, body: unknown): Promise<any> {
     return fetch(`${DAEMON}${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
       .then((r) => r.json())
       .catch(() => null);
   }
 
+  /** Sets the MIDI layer and paints its reply. Why: ON and the pick lists call it. */
   private set(body: Partial<Record<'on' | 'map' | 'bank' | 'in' | 'out', unknown>>): void {
     this.post('/api/midi', body).then((d) => { if (d?.map) { this.d = d; this.render(); } });
   }
 
+  /** Handles a click on a key: ON, a filter key, a channel lamp, PAUSE or CLEAR. Why: one listener for the view. */
   private click(e: Event): void {
     const t = e.target as HTMLElement;
     if (t.closest('[data-midi="on"]') && this.d) { this.set({ on: !this.d.on }); return; }
@@ -116,6 +135,7 @@ export class MidiView {
     else if (act === 'clear') this.post('/api/midi/analyzer', { clear: true }).then(() => { this.since = 0; this.q('[data-midi-strip]').innerHTML = ''; });
   }
 
+  /** Handles a change of a pick list. Why: one listener for the view. */
   private change(e: Event): void {
     const s = e.target as HTMLSelectElement;
     if (s.id === 'midiIn') this.set({ in: s.value });
@@ -125,7 +145,10 @@ export class MidiView {
     else if (s.id === 'midiAnPort') this.filter();
   }
 
-  /** The analyzer's filter from the keys (all lit: every kind, the rest too), the port pick and `channel`. */
+  /**
+   * Sets the analyzer's filter from the keys (all lit: each kind, the rest too), the port pick and `channel`.
+   * Why: the filter keys, the port pick and the channel lamps call it.
+   */
   private filter(channel = this.a?.filter.channel ?? 0): void {
     const lit = [...this.el.querySelectorAll<HTMLElement>('[data-midi-kind].dv-on')].map((k) => k.dataset.midiKind!);
     const type = lit.length === KINDS.length ? [] : lit;
@@ -137,12 +160,17 @@ export class MidiView {
     });
   }
 
+  /**
+   * Fills a pick list. A value not in the list is added as "(not plugged in)". The list in use is not changed.
+   * Why: the port lists change while the face is open.
+   */
   private options(sel: HTMLSelectElement, list: [string, string][], now: string): void {
     if (document.activeElement === sel) return;
     if (!list.some(([v]) => v === now)) list.push([now, `${now} (not plugged in)`]);
     sel.innerHTML = list.map(([v, l]) => `<option value="${esc(v)}"${v === now ? ' selected' : ''}>${esc(l)}</option>`).join('');
   }
 
+  /** Paints the MIDI module from the last reply. Why: poll and set call it. */
   private render(): void {
     const state = this.q('[data-midi-state]');
     const on = this.q('[data-midi="on"]');
@@ -163,15 +191,16 @@ export class MidiView {
       this.options(this.q('#midiOut'), [['', 'WBS XTM MIDI only'], ...d.outs.map((n): [string, string] => [n, n])], d.out);
       this.q<HTMLSelectElement>('#midiMap').value = d.map;
       const width = d.map === 'hui' ? 8 : 16;
-      // a bank of eight at a time, as far as the console's 48 channels go (a CC map is 16 wide: its last starts at 33)
+      // A bank of eight at a time, up to the console's 48 channels (a CC map is 16 wide: its last bank starts at 33).
       this.options(this.q('#midiBank'), [1, 9, 17, 25, 33, 41].filter((b) => b + width - 1 <= 48 || (d.map === 'hui' && b <= 41)).map((b): [string, string] => [String(b), `CH ${b}-${Math.min(48, b + width - 1)}`]), String(d.bank));
     }
     this.q('[data-midi-map]').textContent = d.table;
     this.q('[data-midi-log]').textContent = d.log.join('\n');
   }
 
-  // ── the analyzer ────────────────────────────────────────────────────────────────────────────────────────────────
+  // ── The analyzer ────────────────────────────────────────────────────────────────────────────────────────────────
 
+  /** Reads the analyzer rows after `since` and paints them. Why: its timer calls it while the analyzer is shown. */
   private pollAnalyzer(): void {
     fetch(`${DAEMON}/api/midi/analyzer?since=${this.since}`, { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
@@ -179,6 +208,7 @@ export class MidiView {
       .catch(() => { this.q('[data-midi-port]').textContent = 'NO TAP'; });
   }
 
+  /** Paints the lamps, the keys, the PORT line, the stuck notes and the new rows. Why: each analyzer reply. */
   private paintAnalyzer(a: Analyzer): void {
     this.a = a;
     if (a.next) this.since = a.next;
@@ -206,6 +236,7 @@ export class MidiView {
     if (atEnd) strip.scrollTop = strip.scrollHeight;
   }
 
+  /** Gives one row of the strip as HTML. Why: paintAnalyzer adds the new rows. */
   private row(r: Row): string {
     const t = new Date(r.t / 1000);
     const hms = `${t.toLocaleTimeString([], { hour12: false })}.${String(t.getMilliseconds()).padStart(3, '0')}`;
@@ -214,7 +245,7 @@ export class MidiView {
       + `<span class="midi-ty">${esc(r.type)} ${ch}</span><span class="snmp-v">${esc(r.data)}</span><span class="midi-did">${esc(r.did)}</span></div>`;
   }
 
-  /** What a control here is on the TAP, for the card a resting pointer opens. */
+  /** Gives what a control here is on the TAP. Why: the card that a resting pointer opens shows it. */
   private apiOf(el: Element): ApiTarget | null {
     if (!this.el.contains(el)) return null;
     const h = el as HTMLElement, d = this.d;
