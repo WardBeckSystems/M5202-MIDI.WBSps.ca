@@ -18,6 +18,7 @@
 import { ShownTimer } from '../../src/modules/visible-loop';
 import { registerApiHover, type ApiTarget } from '../../src/app/api-hover';
 import { tapBase } from '../../src/core/tap-base';
+import { CHANNELS } from '../../src/modules/console-size';
 import { stepHtml, paintStep, stepScreenClick, type StepOpt } from '../../src/views/xtm/lib/dot-step';
 
 /** The TAP's address. Why: the face reads and sets the TAP's MIDI layer. */
@@ -236,8 +237,9 @@ export class MidiView {
       this.q<HTMLSelectElement>('#midiMap').value = d.map;
       this.paintRings();
       const width = d.map === 'hui' ? 8 : 16;
-      // A bank of eight at a time, up to the console's 48 channels (a CC map is 16 wide: its last bank starts at 33).
-      this.options(this.q('#midiBank'), [1, 9, 17, 25, 33, 41].filter((b) => b + width - 1 <= 48 || (d.map === 'hui' && b <= 41)).map((b): [string, string] => [String(b), `CH ${b}-${Math.min(48, b + width - 1)}`]), String(d.bank));
+      // A bank of eight at a time, up to the console's CHANNELS (128: a CC map is 16 wide, its last bank starts at 113).
+      const banks = Array.from({ length: CHANNELS / 8 }, (_, i) => 1 + 8 * i);
+      this.options(this.q('#midiBank'), banks.filter((b) => b + width - 1 <= CHANNELS).map((b): [string, string] => [String(b), `CH ${b}-${Math.min(CHANNELS, b + width - 1)}`]), String(d.bank));
     }
     this.q('[data-midi-map]').textContent = d.table;
     this.q('[data-midi-log]').textContent = d.log.join('\n');
