@@ -95,11 +95,12 @@ mod tests {
         let ok: Obj<String, Value> = serde_json::from_value(json!({"on": true, "map": "hui", "bank": 9, "in": "KB", "out": ""})).unwrap();
         let n = c.apply(&ok).unwrap();
         assert_eq!((n.on, n.map, n.bank, n.input.as_str()), (true, Map::Hui, 9, "KB"));
-        for bad in [json!({"map": "mcu"}), json!({"bank": 42}), json!({"bank": 0}), json!({"on": "yes"}), json!({"in": 3})] {
+        for bad in [json!({"map": "mcu"}), json!({"bank": 122}), json!({"bank": 0}), json!({"on": "yes"}), json!({"in": 3})] {
             assert!(c.apply(bad.as_object().unwrap()).is_err(), "{bad}");
         }
         assert_eq!(Conf::from_json(&n.json()), n);
         assert_eq!(Conf::from_json(&json!({"bank": 41})).bank, 41, "CH 41-48");
-        assert_eq!(Conf::from_json(&json!({"bank": 42})).bank, 1);
+        assert_eq!(Conf::from_json(&json!({"bank": 121})).bank, 121, "CH 121-128");
+        assert_eq!(Conf::from_json(&json!({"bank": 122})).bank, 1, "past CH 121-128");
     }
 }

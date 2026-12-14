@@ -19,10 +19,11 @@
 
 use serde_json::{json, Value};
 
-/// The console's channels (Faders STRIPS: 1-24 the placement's, 25-48 the user's own).
+/// The console's channels (Faders STRIPS: 1-24 the placement's, 25-128 the user's own; 128 since 2026-12-13: "Make
+/// the console 128 channels wide").
 ///
 /// Why: the maps and the BANK check stop at the last channel.
-pub const CHANNELS: usize = 48;
+pub const CHANNELS: usize = 128;
 /// The fader's bottom (off), in dB. Why: the taper and the CC scale end here.
 pub const FADER_OFF: f64 = -80.0;
 /// The fader's top, in dB. Why: CC 127 and the HUI top are this level.
@@ -250,7 +251,7 @@ pub fn decode(map: Map, bank: usize, hui: &mut Hui, d: &[u8]) -> Decoded {
             let ch = bank + chan - 1;
             match (st, Ctl::from_cc(a)) {
                 (0xB0, Some(k)) if ch_ok(ch) => r.moves.push((ch, k, k.from_unit(b as f64 / 127.0))),
-                (0xB0, Some(_)) => r.note = "past CH 48",
+                (0xB0, Some(_)) => r.note = "past CH 128",
                 _ => r.note = "not mapped",
             }
         }
@@ -387,8 +388,10 @@ mod tests {
         assert_eq!(d.moves, vec![(1, Ctl::Solo, 1.0)]);
         let d = decode(Map::Cc, 1, &mut h, &[0xB0, 18, 127]);
         assert_eq!(d.moves, vec![(1, Ctl::Aux(3), AUX_MAX)]);
-        assert!(decode(Map::Cc, 41, &mut h, &[0xB8, 7, 1]).moves.is_empty(), "CH 48 + 1");
+        assert_eq!(decode(Map::Cc, 41, &mut h, &[0xB8, 7, 1]).moves.len(), 1, "CH 49: on the 128-channel console");
+        assert!(decode(Map::Cc, 121, &mut h, &[0xB8, 7, 1]).moves.is_empty(), "CH 128 + 1");
         assert_eq!(decode(Map::Cc, 33, &mut h, &[0xBF, 7, 127]).moves, vec![(48, Ctl::Lvl, 0.0)], "CH 48");
+        assert_eq!(decode(Map::Cc, 113, &mut h, &[0xBF, 7, 127]).moves, vec![(128, Ctl::Lvl, 0.0)], "CH 128");
         assert_eq!(decode(Map::Cc, 9, &mut h, &[0xBF, 7, 127]).moves, vec![(24, Ctl::Lvl, 0.0)]);
         assert_eq!(decode(Map::Cc, 1, &mut h, &[0xB0, 1, 1]).note, "not mapped");
     }
