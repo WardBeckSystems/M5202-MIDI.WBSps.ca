@@ -18,6 +18,7 @@
 import { ShownTimer } from '../../src/modules/visible-loop';
 import { registerApiHover, type ApiTarget } from '../../src/app/api-hover';
 import { tapBase } from '../../src/core/tap-base';
+import { stepHtml, paintStep, stepScreenClick, type StepOpt } from '../../src/views/xtm/lib/dot-step';
 
 /** The TAP's address. Why: the face reads and sets the TAP's MIDI layer. */
 const DAEMON = tapBase();
@@ -29,6 +30,10 @@ const AN_MS = 250;
 const STRIP_ROWS = 400;
 /** A channel lamp stays lit this long after its last message (µs). Why: one short message must show. */
 const LIT_US = 300_000;
+/** The pick lists that are rings: a red two-row screen with BACK / NEXT (the setting-rings rule; user, 2026-12-13:
+ * "SCALE RULE!": the faces as large as the module, as the SETTINGS modules). Their <select> stays, hidden. */
+const RINGS = ['midiIn', 'midiOut', 'midiMap', 'midiBank', 'midiAnPort'];
+
 /** The analyzer's filter keys: (key, label). Why: build makes one key for each. */
 const KINDS: [string, string][] = [['note', 'NOTE'], ['cc', 'CC'], ['pb', 'PB'], ['pc', 'PC'], ['sysex', 'SYSEX'], ['clock', 'CLOCK']];
 
@@ -87,12 +92,40 @@ export class MidiView {
         <div class="snmp-tree midi-strip" data-midi-strip></div>
         <i class="dv-screw dv-screw-bottom"></i>
       </section>`;
+    for (const id of RINGS) this.ring(id);
     this.el.addEventListener('click', (e) => this.click(e));
     this.el.addEventListener('change', (e) => this.change(e));
     registerApiHover((el) => this.apiOf(el));
     new ShownTimer(POLL_MS, () => this.poll()).watch(this.el.querySelector('.midi-mod')!);
     new ShownTimer(AN_MS, () => this.pollAnalyzer()).watch(this.el.querySelector('.midi-an')!);
     return this;
+  }
+
+  /** Turns pick list `id` into a ring: its label the title, the <select> hidden inside. Why: build calls it once. */
+  private ring(id: string): void {
+    const sel = this.q<HTMLSelectElement>(`#${id}`);
+    const row = sel.closest<HTMLElement>('.drawer-row')!;
+    const title = (row.querySelector('label')?.textContent ?? id).toUpperCase();
+    row.insertAdjacentHTML('afterend', stepHtml(title, id, title));
+    const grp = row.nextElementSibling as HTMLElement;
+    sel.classList.add('dm-hidden-select');
+    sel.dataset.dmUp = '1';
+    grp.append(sel);
+    row.remove();
+  }
+
+  /** Gives the states of a ring: each option, its words packed on the screen. Why: paint and the list use it. */
+  private optsOf(grp: HTMLElement): StepOpt[] {
+    const sel = grp.querySelector('select');
+    return sel ? Array.from(sel.options).map((o) => [o.value, o.text] as StepOpt) : [];
+  }
+
+  /** Paints every ring from its <select>. Why: the polls fill the selects; the screens follow. */
+  private paintRings(): void {
+    this.el.querySelectorAll<HTMLElement>('.dm-step').forEach((g) => {
+      const sel = g.querySelector('select');
+      if (sel) paintStep(g, this.optsOf(g), sel.value, (v) => ({ 'midi-val': v }));
+    });
   }
 
   /** Gives the element for a selector in this view. Why: each paint step finds its element so. */
@@ -121,6 +154,15 @@ export class MidiView {
   /** Handles a click on a key: ON, a filter key, a channel lamp, PAUSE or CLEAR. Why: one listener for the view. */
   private click(e: Event): void {
     const t = e.target as HTMLElement;
+    if (stepScreenClick(e, (g) => this.optsOf(g), (_g, v) => ({ 'midi-val': v }))) return;
+    const step = t.closest<HTMLElement>('[data-step-dir]');
+    const sel = step?.closest('.dm-step')?.querySelector('select');
+    if (step?.dataset.midiVal !== undefined && sel) {
+      sel.value = step.dataset.midiVal;
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+      this.paintRings();
+      return;
+    }
     if (t.closest('[data-midi="on"]') && this.d) { this.set({ on: !this.d.on }); return; }
     const kind = t.closest<HTMLElement>('[data-midi-kind]');
     if (kind) {
@@ -169,6 +211,7 @@ export class MidiView {
     if (document.activeElement === sel) return;
     if (!list.some(([v]) => v === now)) list.push([now, `${now} (not plugged in)`]);
     sel.innerHTML = list.map(([v, l]) => `<option value="${esc(v)}"${v === now ? ' selected' : ''}>${esc(l)}</option>`).join('');
+    this.paintRings();
   }
 
   /** Paints the MIDI module from the last reply. Why: poll and set call it. */
@@ -191,6 +234,7 @@ export class MidiView {
       this.options(this.q('#midiIn'), [['*', 'Every input'], ['', 'WBS XTM MIDI only'], ...d.ins.map((n): [string, string] => [n, n])], d.in);
       this.options(this.q('#midiOut'), [['', 'WBS XTM MIDI only'], ...d.outs.map((n): [string, string] => [n, n])], d.out);
       this.q<HTMLSelectElement>('#midiMap').value = d.map;
+      this.paintRings();
       const width = d.map === 'hui' ? 8 : 16;
       // A bank of eight at a time, up to the console's 48 channels (a CC map is 16 wide: its last bank starts at 33).
       this.options(this.q('#midiBank'), [1, 9, 17, 25, 33, 41].filter((b) => b + width - 1 <= 48 || (d.map === 'hui' && b <= 41)).map((b): [string, string] => [String(b), `CH ${b}-${Math.min(48, b + width - 1)}`]), String(d.bank));
