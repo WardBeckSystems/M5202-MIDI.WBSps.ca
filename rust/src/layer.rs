@@ -207,14 +207,14 @@ mod tests {
         let mut posted = Vec::new();
         let mut post = |b: &Value| {
             posted.push(b.clone());
-            Some(json!({"channels": [{"ch": 1}, {"ch": 2, "level_db": 0.0}]}))
+            Some(json!({"channels": [{"ch": 1}, {"ch": 2, "level_db": 15.0}]}))
         };
         let (did, reply) = handle_in(&mut l, "KB", &[0xB1, 7, 127], &mut post);
-        assert_eq!(did, "→ CH 2 FADER 0.0 dB");
+        assert_eq!(did, "→ CH 2 FADER 15.0 dB");
         assert!(reply.is_empty());
-        assert_eq!(posted, vec![json!({"ch": 2, "level_db": 0.0})]);
+        assert_eq!(posted, vec![json!({"ch": 2, "level_db": 15.0})]);
         // The console then reads the same value: nothing goes back out.
-        console_out(&mut l, &[json!({"ch": 2, "level_db": 0.0})]);
+        console_out(&mut l, &[json!({"ch": 2, "level_db": 15.0})]);
         assert!(l.sent.is_empty());
     }
 
@@ -237,7 +237,7 @@ mod tests {
         let mut l = test_live(Conf { on: true, ..Conf::default() });
         console_out(&mut l, &[json!({"ch": 1, "level_db": -10.0, "on": true})]);
         assert!(l.sent.is_empty(), "the first read only learns");
-        console_out(&mut l, &[json!({"ch": 1, "level_db": 0.0, "on": true})]);
+        console_out(&mut l, &[json!({"ch": 1, "level_db": 15.0, "on": true})]);
         let sent: Vec<Vec<u8>> = l.sent.iter().map(|(b, _)| b.clone()).collect();
         assert_eq!(sent, vec![vec![0xB0, 7, 127]]);
     }

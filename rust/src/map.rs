@@ -382,7 +382,7 @@ mod tests {
     fn cc_in_moves_the_channel_of_the_midi_channel() {
         let mut h = Hui::default();
         let d = decode(Map::Cc, 1, &mut h, &[0xB2, 7, 127]);
-        assert_eq!(d.moves, vec![(3, Ctl::Lvl, 0.0)]);
+        assert_eq!(d.moves, vec![(3, Ctl::Lvl, FADER_MAX)]);
         let d = decode(Map::Cc, 9, &mut h, &[0xB0, 10, 0]);
         assert_eq!(d.moves, vec![(9, Ctl::Pan, -1.0)]);
         let d = decode(Map::Cc, 1, &mut h, &[0xB0, 21, 64]);
@@ -391,15 +391,15 @@ mod tests {
         assert_eq!(d.moves, vec![(1, Ctl::Aux(3), AUX_MAX)]);
         assert_eq!(decode(Map::Cc, 41, &mut h, &[0xB8, 7, 1]).moves.len(), 1, "CH 49: on the 128-channel console");
         assert!(decode(Map::Cc, 121, &mut h, &[0xB8, 7, 1]).moves.is_empty(), "CH 128 + 1");
-        assert_eq!(decode(Map::Cc, 33, &mut h, &[0xBF, 7, 127]).moves, vec![(48, Ctl::Lvl, 0.0)], "CH 48");
-        assert_eq!(decode(Map::Cc, 113, &mut h, &[0xBF, 7, 127]).moves, vec![(128, Ctl::Lvl, 0.0)], "CH 128");
-        assert_eq!(decode(Map::Cc, 9, &mut h, &[0xBF, 7, 127]).moves, vec![(24, Ctl::Lvl, 0.0)]);
+        assert_eq!(decode(Map::Cc, 33, &mut h, &[0xBF, 7, 127]).moves, vec![(48, Ctl::Lvl, FADER_MAX)], "CH 48");
+        assert_eq!(decode(Map::Cc, 113, &mut h, &[0xBF, 7, 127]).moves, vec![(128, Ctl::Lvl, FADER_MAX)], "CH 128");
+        assert_eq!(decode(Map::Cc, 9, &mut h, &[0xBF, 7, 127]).moves, vec![(24, Ctl::Lvl, FADER_MAX)]);
         assert_eq!(decode(Map::Cc, 1, &mut h, &[0xB0, 1, 1]).note, "not mapped");
     }
 
     #[test]
     fn cc_out_is_the_same_channel_and_value() {
-        assert_eq!(encode(Map::Cc, 1, 3, Ctl::Lvl, 0.0, -10.0), vec![0xB2, 7, 127]);
+        assert_eq!(encode(Map::Cc, 1, 3, Ctl::Lvl, FADER_MAX, -10.0), vec![0xB2, 7, 127]);
         assert_eq!(encode(Map::Cc, 1, 1, Ctl::On, 1.0, 0.0), vec![0xB0, 20, 127]);
         assert_eq!(encode(Map::Cc, 1, 17, Ctl::On, 1.0, 0.0), Vec::<u8>::new(), "CH 17 is past the 16 MIDI channels of bank 1");
         assert_eq!(encode(Map::Cc, 9, 24, Ctl::Pan, 0.0, 0.5), vec![0xBF, 10, 64]);

@@ -12,7 +12,7 @@ MIDI in moves the console (the FADERS bucket, `/api/faders`, called in process t
 
 | Map | In and out |
 |---|---|
-| **WBS CC** | MIDI channel n = console CH BANK+n−1 (BANK 1: CH 1-16, BANK 9: CH 9-24). CC 7 FADER, CC 10 PAN, CC 12 SENS, CC 16-19 AUX 1-4 (0-127 across each control's range; the fader on its taper), CC 20 CH ON, 21 SOLO, 22 FLT, 23 COMP (≥ 64 = in). |
+| **WBS CC** | MIDI channel n = console CH BANK+n−1 (BANK 1: CH 1-16, BANK 9: CH 9-24). CC 7 FADER, CC 10 PAN, CC 12 SENS, CC 16-19 AUX 1-4 (0-127 across each control's range; the fader on its taper: 127 = the top, +15 dB; unity is its −15 mark, value 80), CC 20 CH ON, 21 SOLO, 22 FLT, 23 COMP (≥ 64 = in). |
 | **Mackie HUI** | The console is a HUI surface on MIDI channel 1: strips 1-8 = CH BANK…BANK+7 (BANK 1, 9 or 17). Faders 14-bit with touch, V-pots = PAN, MUTE (= CH ON off), SOLO, the ping answered. |
 
 - **Its own ports**: `WBS XTM MIDI`, an input and an output (virtual: Linux and macOS), made while the layer is on, so a DAW connects with no hardware.
