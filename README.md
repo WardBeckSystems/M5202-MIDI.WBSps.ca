@@ -8,7 +8,7 @@ Every conversion and hand-off happens in the Tap. The faces only show and set it
 
 ## The layer
 
-MIDI in moves the console (the FADERS rack, `/api/faders`, called in process through the Tap's plugin contract). Every move the console makes, by hand, by the Tap or by any page, goes out as the same channel and value. Nothing is sent back to where it came from: the value MIDI set is known, and a message heard again within 250 ms of being sent is the Tap's own (`echo suppressed`).
+MIDI in moves the console (the FADERS bucket, `/api/faders`, called in process through the Tap's plugin contract). Every move the console makes, by hand, by the Tap or by any page, goes out as the same channel and value. Nothing is sent back to where it came from: the value MIDI set is known, and a message heard again within 250 ms of being sent is the Tap's own (`echo suppressed`).
 
 | Map | In and out |
 |---|---|
