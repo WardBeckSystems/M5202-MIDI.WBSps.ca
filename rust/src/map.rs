@@ -26,8 +26,8 @@ use serde_json::{json, Value};
 pub const CHANNELS: usize = 128;
 /// The fader's bottom (off), in dB. Why: the taper and the CC scale end here.
 pub const FADER_OFF: f64 = -80.0;
-/// The fader's top, in dB. Why: CC 127 and the HUI top are this level.
-pub const FADER_MAX: f64 = 0.0;
+/// The fader's top, as gain in dB; unity (0 dB) is the −15 mark (user, 2026-12-16). Why: CC 127 and the HUI top are this level.
+pub const FADER_MAX: f64 = 15.0;
 /// The bottom of an AUX send, in dB. Why: CC 0 is this level.
 pub const AUX_OFF: f64 = -60.0;
 /// The top of an AUX send, in dB. Why: CC 127 is this level.
@@ -39,8 +39,8 @@ pub const SENS_MAX: f64 = 20.0;
 
 /// The P&G fader's taper (Faders.WBSps.ca/web/faders.ts FADER_TAPER). Why: a motor fader must travel as the cap does.
 const TAPER: [(f64, f64); 11] = [
-    (0.0, 1.0), (-5.0, 0.8784), (-10.0, 0.7621), (-15.0, 0.6315), (-20.0, 0.517), (-30.0, 0.3918), (-40.0, 0.2683),
-    (-50.0, 0.1556), (-60.0, 0.1002), (-70.0, 0.0465), (FADER_OFF, 0.0),
+    (FADER_MAX, 1.0), (10.0, 0.8784), (5.0, 0.7621), (0.0, 0.6315), (-5.0, 0.517), (-15.0, 0.3918), (-25.0, 0.2683),
+    (-35.0, 0.1556), (-45.0, 0.1002), (-55.0, 0.0465), (FADER_OFF, 0.0),
 ];
 
 /// Gives the position of the cap for a level: 0 bottom … 1 top. Why: CC and HUI send the cap's position.
@@ -368,10 +368,11 @@ mod tests {
 
     #[test]
     fn the_taper_is_the_faces() {
-        assert_eq!(fader_pos(0.0), 1.0);
+        assert_eq!(fader_pos(15.0), 1.0);
+        assert_eq!(fader_pos(0.0), 0.6315, "unity is the −15 mark");
         assert_eq!(fader_pos(-80.0), 0.0);
-        assert!((fader_pos(-20.0) - 0.517).abs() < 1e-9);
-        for db in [-70.0, -40.0, -12.5, -3.0, 0.0] {
+        assert!((fader_pos(-5.0) - 0.517).abs() < 1e-9);
+        for db in [-55.0, -40.0, -12.5, -3.0, 0.0, 7.5, 15.0] {
             assert_eq!(fader_db(fader_pos(db)), db);
         }
         assert_eq!(fader_db(0.0), FADER_OFF);
