@@ -62,7 +62,7 @@ pub(crate) fn on_midi(port: &str, bytes: &[u8]) {
 }
 
 /// Sets the console through POST /api/faders, and gives its answer: its channels (as GET /api/faders gives them), or
-/// None with no FADERS rack in this Tap.
+/// None with no FADERS bucket in this Tap.
 ///
 /// Why: MIDI in moves the console in process, through the plugin contract.
 fn post_faders(body: &Value) -> Option<Value> {
@@ -105,7 +105,7 @@ fn handle_in(l: &mut Live, port: &str, bytes: &[u8], post: &mut dyn FnMut(&Value
                 }
                 did.push(what);
             }
-            None => did.push(format!("{what} (no FADERS rack)")),
+            None => did.push(format!("{what} (no FADERS bucket)")),
         }
     }
     let did = did.join(" · ");
