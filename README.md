@@ -76,7 +76,7 @@ M5202: in: data only, no audio; out: data only, no audio.
 
 M5202: in: data only, no audio; out: nothing.
 
-Control by a protocol: each line of [Parameters](#parameters) has the same path in NMOS IS-12, NMOS IS-07 (a tally), Ember+ and SMPTE ST 2138. By RPC, `midi/bank` is `GetMidiBank` and `SetMidiBank`.
+Control by a protocol: each line of [Parameters](#parameters) has the same path in NMOS IS-12, NMOS IS-07 (a tally), Ember+ and SMPTE ST 2138. By RPC, `midi/bank` is `GetMidiBank` and `SetMidiBank`; by OSC, the address `/midi/bank`.
 <!-- /made:io -->
 
 ## API
