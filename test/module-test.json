@@ -1,6 +1,6 @@
 {
   "views": [
-    {"view": "discovery", "page": {".midi-mod": 1, ".midi-an": 1, ".midi-lamp": 16, "[data-midi-kind]": 6}}
+    {"view": "discovery", "tab": "MIDI", "minModules": 2, "models": ["M5202"], "selectors": {".midi-mod": 1, ".midi-an": 1, ".midi-lamp": 16, "[data-midi-kind]": 6}}
   ],
   "rust": {"crates": ["wbs-midi"]},
   "api": [
