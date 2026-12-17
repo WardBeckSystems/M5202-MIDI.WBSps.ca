@@ -41,7 +41,7 @@ Open the XTM at [#discovery-10](https://xtm.wbsps.ca/#discovery-10). The [Ward-B
 
 **M5202 MIDI**
 
-1. PUSH ON. The key lights.
+1. PUSH ON until the key lights.
 2. PICK your controller at INPUT.
 3. PICK WBS CC or Mackie HUI at MAP.
 4. PICK the console channels at BANK.

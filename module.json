@@ -12,7 +12,7 @@
       "engine": { "plugin": "midi", "device": "midi" },
       "io": { "in": "data", "out": "data" },
       "guide": [
-        "PUSH ON. The key lights.",
+        "PUSH ON until the key lights.",
         "PICK your controller at INPUT.",
         "PICK WBS CC or Mackie HUI at MAP.",
         "PICK the console channels at BANK.",
