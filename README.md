@@ -1,10 +1,332 @@
 # MIDI · WBSps.ca
 
+<!-- made:top -->
+| Module | What it does | Live module | Archive document | Core code |
+|---|---|---|---|---|
+| **M5202 MIDI** | MIDI MOVES THE CONSOLE, BOTH WAYS | [#discovery-10](https://xtm.wbsps.ca/#discovery-10) | new module | [wbs-midi](https://github.com/WardBeckSystems/MIDI.WBSps.ca/tree/main/rust/src) |
+| **M5202 MIDI Analyzer** | EVERY MIDI MESSAGE, DECODED | [#discovery-10](https://xtm.wbsps.ca/#discovery-10) | new module | [wbs-midi](https://github.com/WardBeckSystems/MIDI.WBSps.ca/tree/main/rust/src) |
+<!-- /made:top -->
+
 The Ward-Beck Audio Tap's **MIDI**, as a module: its faces (`web/`, a tab of the XTM's CONTROL bay, **MIDI**: the MIDI module and the MIDI ANALYZER) and its Tap plugin (`rust/`, crate `wbs-midi`), together. Both faces carry the model number **M5202**; the word at the foot tells them apart (MIDI, ANALYZER).
 
 > "All of these conversions and hand offs should be there" · "all the modules do is control the tap portions that drive it" · "the midi needs an analyzer as well" (2026-12-12)
 
 Every conversion and hand-off happens in the Tap. The faces only show and set it. Until 2026-12-12 this was Web MIDI in the browser (the XTM's `src/app/midi-layer.ts`).
+
+## Front
+
+<!-- made:front -->
+<img src="docs/front.png" alt="The front of the M5202 MIDI" height="420">
+<img src="docs/front-m5202-analyzer.png" alt="The front of the M5202 MIDI Analyzer" height="420">
+<!-- /made:front -->
+
+## In its bucket
+
+<!-- made:bucket -->
+<img src="docs/bucket.png" alt="The whole bucket: DISCOVERY in the XTM" width="100%">
+<!-- /made:bucket -->
+
+## Its board
+
+<!-- made:board -->
+Hold the model number M5202 for 0.6 s: the board opens.
+
+<img src="docs/pcb.png" alt="The board: IN, GUIDE, CIRCUIT, SETTINGS, OUT" width="100%">
+<!-- /made:board -->
+
+## How to use
+
+<!-- made:use -->
+Open the XTM at [#discovery-10](https://xtm.wbsps.ca/#discovery-10). The [Ward-Beck Audio Tap](https://github.com/WardBeckSystems/Ward-Beck-Audio-Tap) must run on the same computer.
+
+**M5202 MIDI**
+
+1. PUSH ON. The key lights.
+2. PICK your controller at INPUT.
+3. PICK WBS CC or Mackie HUI at MAP.
+4. PICK the console channels at BANK.
+5. WATCH the faders follow your controller.
+
+**M5202 MIDI Analyzer**
+
+1. PICK a port at PORT.
+2. PUSH a channel lamp for that channel alone.
+3. PUSH NOTE to hide or show notes.
+4. PUSH PAUSE to stop the list.
+5. WATCH each message and what it moved.
+<!-- /made:use -->
+
+## Controls
+
+| Control | What it does |
+|---|---|
+| ON | Starts and stops the layer and the Tap's own ports. The words beside it say `PORTS WBS XTM MIDI`, `OFF`, `NO TAP` or `NO MIDI ON THIS COMPUTER`. |
+| INPUT · OUTPUT | The port that the Tap listens to · the port that it also sends to. BACK and NEXT go through the list. |
+| MAP | WBS CC or Mackie HUI. The text below shows which message moves which control. |
+| BANK | The console channels that the map reaches: 16 with WBS CC, 8 with Mackie HUI. |
+| Channel lamps 1-16 | Light at each message on that channel. Push one to see that channel alone; push it again for all. |
+| PORT | The port that the analyzer shows, or every port. |
+| NOTE · CC · PB · PC · SYSEX · CLOCK | Show or hide that kind of message. |
+| PAUSE · CLEAR | Stops the list · empties it. |
+
+## Ins and outs
+
+<!-- made:io -->
+M5202: in: data only, no audio; out: data only, no audio.
+
+M5202: in: data only, no audio; out: nothing.
+
+Control by a protocol: each line of [Parameters](#parameters) has the same path in NMOS IS-12, NMOS IS-07 (a tally), Ember+ and SMPTE ST 2138. By RPC, `midi/bank` is `GetMidiBank` and `SetMidiBank`.
+<!-- /made:io -->
+
+## API
+
+<!-- made:api -->
+The Tap answers on `http://localhost:8467`. The answers below are from a Tap with no settings, cut where "…" stands. Send a body with `curl -s localhost:8467/<route> -d '<body>'`.
+
+**`GET /api/midi`**
+
+```json
+{
+  "on": false,
+  "map": "cc",
+  "bank": 1,
+  "in": "*",
+  "out": "",
+  "ins": [],
+  "outs": [],
+  "virtual": null,
+  "attached": [],
+  "scan": "there is no MIDI subsystem on this machine: MIDI support cou …",
+  "absent": true,
+  "table": "MIDI ch 1-16 = CH 1-16\nCC  7  FADER\nCC 10  PAN\nCC 12  SENS\nC …",
+  "log": []
+}
+```
+
+**`POST /api/midi`**. The answer is the new state, as `GET` gives it.
+
+```jsonc
+{"on":false}
+{"map":"cc"}
+```
+
+**`GET /api/midi/analyzer`**
+
+```json
+{
+  "now": 1797520983203307,
+  "paused": false,
+  "keep_s": 300,
+  "held": 0,
+  "filter": { "port": "", "channel": 0, "type": [] },
+  "rows": [],
+  "next": 18446744073709552000,
+  "ports": [],
+  "lamps": [0, 0, "… 14 more"],
+  "stuck": []
+}
+```
+
+**`POST /api/midi/analyzer`**. The answer is the new state, as `GET` gives it.
+
+```jsonc
+{"pause":true}
+{"clear":true}
+```
+<!-- /made:api -->
+
+| Call | What |
+|---|---|
+| `GET /api/midi` | `{on, map, bank, in, out, ins, outs, virtual, attached, scan, absent, table, log}` |
+| `POST /api/midi` | any of `{"on": bool, "map": "cc" \| "hui", "bank": 1-121 (the first CH), "in": "*" \| "" \| name, "out": "" \| name}` |
+| `POST /api/midi` | `{"send": {"topic": "Output/Dev0/Channel1/Note/60", "payload": "100"}}`: one message in the wire grammar (Dev0 = the layer's outputs, Dev n = the n-th of `outs`); SysEx as `Output/Dev0/SysEx` with `"F0 … F7"` |
+| `GET /api/midi/analyzer?since=<µs>` | `{now, paused, filter, rows, next, ports, lamps, stuck}` (without `since`: the stats alone) |
+| `POST /api/midi/analyzer` | `{"clear": true}`, `{"pause": bool}`, `{"filter": {"port": name \| "", "channel": 0-16, "type": ["note", "cc", "pb", "pc", "sysex", "clock", "other"]}}` |
+
+Saved in `midi.json` beside the Tap's log (`WBS_MIDI_FILE` over it). The settings and the analyzer's PAUSE and CLEAR are parameters (`midi/…`), so NMOS IS-12, ST 2138, IS-07 and the API card reach them; the layer and the analyzer are devices of the plugin.
+
+## Parameters
+
+<!-- made:params -->
+| Path | Label | Kind | Range | Unit | Step |  |
+|---|---|---|---|---|---|---|
+| `midi/on` | MIDI · ON | bool | true, false | – | – | get, set |
+| `midi/map` | MIDI · MAP | enum | cc, hui | – | – | get, set |
+| `midi/bank` | MIDI · BANK | number | 1 … 121 | CH | 8 | get, set |
+| `midi/in` | MIDI · INPUT | text | – | – | – | get, set |
+| `midi/out` | MIDI · OUTPUT | text | – | – | – | get, set |
+| `midi/analyzer/pause` | MIDI ANALYZER · PAUSE | bool | true, false | – | – | get, set |
+| `midi/analyzer/clear` | MIDI ANALYZER · CLEAR | action | – | – | – | fire |
+
+All of them, with their values now: `GET /api/params`.
+<!-- /made:params -->
+
+## Hooks and handles
+
+<!-- made:hooks -->
+### DSP and engine
+
+Crate [`wbs-midi`](https://github.com/WardBeckSystems/MIDI.WBSps.ca/tree/main/rust/src)
+
+<details>
+<summary>75 public items</summary>
+
+| Public item | What it does |
+|---|---|
+| `const KEEP_US: u64 = 5 * 60 * 1_000_000` (`analyzer`) | The longest time that a row is kept, in µs. |
+| `const ROWS_MAX: usize = 60_000` (`analyzer`) | The most rows kept. |
+| `const PAGE: usize = 400` (`analyzer`) | The most rows that one GET returns (the newest). |
+| `const KINDS: [&str; 7] = ["note", "cc", "pb", "pc", "sysex", "clock", "o …` (`analyzer`) | The filter keys of the face. |
+| `enum Dir` (`analyzer`) | The direction of a message. |
+| `struct Row` (`analyzer`) | One message on a port, with the time in µs and what the XTM did with it. |
+| `struct Filter` (`analyzer`) | The face's filter: a port, a channel (0 = all), the kinds (empty = all). |
+| `fn now_us() -> u64` (`analyzer`) | Gives the time now in µs since 1970. |
+| `fn record(port: &str, dir: Dir, bytes: &[u8], did: impl Into<String>)` (`analyzer`) | Records one message on a port, and what the XTM did with it. |
+| `struct Decoded` (`analyzer`) | What one message is. |
+| `fn note_name(n: u8) -> String` (`analyzer`) | Gives the name of a note: 60 = C4 (middle C). |
+| `fn cc_name(cc: u8) -> &'static str` (`analyzer`) | Gives the name of a controller as the MIDI 1.0 specification names it. |
+| `fn surface_text(b: &[u8]) -> Option<String>` (`analyzer`) | Gives a HUI or MCU SysEx (F0 00 00 66 &lt;model> …) as words: the strip, LCD or time code text. |
+| `fn decode(b: &[u8]) -> Decoded` (`analyzer`) | Gives what one message is. |
+| `fn snapshot(since: u64) -> Value` (`analyzer`) | Gives the reply of GET /api/midi/analyzer: the rows after `since` that pass the filter, and the counts. |
+| `fn control(d: &Obj<String, Value>) -> Result<Value, String>` (`analyzer`) | Applies POST /api/midi/analyzer: clear, pause or filter. |
+| `struct Conf` | The settings of the MIDI layer. |
+| `fn apply(&self, d: &Obj<String, Value>) -> Result<Conf, String>` (`Conf`) | Gives these settings with a POST's settings on them. |
+| `const CHANNELS: usize = 128` (`map`) | The console's channels (Faders STRIPS: 1-24 the placement's, 25-128 the user's own; 128 since 2026-12-13: "Make the console 128 channels wide"). |
+| `const FADER_OFF: f64 = -80.0` (`map`) | The fader's bottom (off), in dB. |
+| `const FADER_MAX: f64 = 15.0` (`map`) | The fader's top, as gain in dB; unity (0 dB) is the −15 mark. |
+| `const AUX_OFF: f64 = -60.0` (`map`) | The bottom of an AUX send, in dB. |
+| `const AUX_MAX: f64 = 10.0` (`map`) | The top of an AUX send, in dB. |
+| `const SENS_MIN: f64 = -20.0` (`map`) | The bottom of SENS, in dB. |
+| `const SENS_MAX: f64 = 20.0` (`map`) | The top of SENS, in dB. |
+| `fn fader_pos(db: f64) -> f64` (`map`) | Gives the position of the cap for a level: 0 bottom … 1 top. |
+| `fn fader_db(pos: f64) -> f64` (`map`) | Gives the level for a position of the cap, to the half dB (the bottom is off). |
+| `enum Ctl` (`map`) | A control of a console channel that the maps reach. |
+| `const CTLS: [Ctl; 11] = [Ctl::Lvl, Ctl::Pan, Ctl::Sens, Ctl::Aux(1), Ctl::Aux(2 …` (`map`) | Each control, in CC order. |
+| `fn cc(self) -> u8` (`map`, `Ctl`) | Gives the WBS CC number of the control. |
+| `fn from_cc(cc: u8) -> Option<Ctl>` (`map`, `Ctl`) | Gives the control of a WBS CC number. |
+| `fn name(self) -> String` (`map`, `Ctl`) | Gives the name of the control as the console shows it. |
+| `fn switch(self) -> bool` (`map`, `Ctl`) | Tells if the control is a switch (in / out). |
+| `fn read(self, c: &Value) -> Option<f64>` (`map`, `Ctl`) | Gives its value in one channel of GET /api/faders (`channels[n]`). |
+| `fn body(self, ch: usize, v: f64) -> Value` (`map`, `Ctl`) | Gives the POST /api/faders body that sets it. |
+| `fn fmt(self, v: f64) -> String` (`map`, `Ctl`) | Gives a value as text (IN / OUT, a pan, dB). |
+| `fn to_unit(self, v: f64) -> f64` (`map`, `Ctl`) | Gives a value as 0 … 1 (for the fader: where the cap sits). |
+| `fn from_unit(self, u: f64) -> f64` (`map`, `Ctl`) | Gives the value of 0 … 1. |
+| `enum Map` (`map`) | The map in use: WBS CC or Mackie HUI. |
+| `fn key(self) -> &'static str` (`map`, `Map`) | Gives the key of the map in the API ("cc", "hui"). |
+| `fn of(s: &str) -> Option<Map>` (`map`, `Map`) | Gives the map of a key, or None. |
+| `fn width(self) -> usize` (`map`, `Map`) | Gives the number of channels that a bank reaches: CC 16 MIDI channels, HUI 8 strips. |
+| `struct Hui` (`map`) | The state of a HUI host between messages: the zone that it addressed, and the MSB of each fader. |
+| `struct Decoded` (`map`) | What one message asks of the console: moves (CH, control, value), bytes to answer with, and what it was. |
+| `fn decode(map: Map, bank: usize, hui: &mut Hui, d: &[u8]) -> Decoded` (`map`) | Gives what the console does for one message in. |
+| `fn touch(z: u8, on: bool) -> Vec<u8>` (`map`) | Gives the bytes of a HUI fader touched or released. |
+| `fn encode(map: Map, bank: usize, ch: usize, k: Ctl, v: f64, prev: f64) -> Vec<u8>` (`map`) | Gives the bytes out for one console change (empty when the map has nothing for it). |
+| `fn table(map: Map, bank: usize) -> String` (`map`) | Gives the map as words. |
+| `fn plug()` | Plugs MIDI into the host, with its parameters. |
+| `const OWN: &str = "WBS XTM MIDI"` (`ports`) | The Tap's own client and port name. |
+| `fn is_own_port(name: &str) -> bool` (`ports`) | Tells if this Tap opened the port itself (and so it is not a device). |
+| `struct Ports` (`ports`) | The input and output ports found. |
+| `fn scan_inputs() -> Result<Vec<String>, String>` (`ports`) | Gives the input ports, or why the input side could not be asked. |
+| `fn scan_outputs() -> Result<Vec<String>, String>` (`ports`) | Gives the output ports, or why the output side could not be asked. |
+| `fn describe(inputs: &Result<Vec<String>, String>, outputs: &Result<Vec<String>, String>) -> String` (`ports`) | Gives one sentence about a scan that says which of the two facts was measured (APK scan::describe). |
+| `fn subsystem_absent(inputs: &Result<Vec<String>, String>, outputs: &Result<Vec<String>, String>) -> bool` (`ports`) | Tells if neither side could be opened: the subsystem is absent, not idle. |
+| `const TRANSIENT_FLOOR: Duration = Duration::from_millis(250)` (`ports`) | The first wait when the subsystem is there and nothing is plugged in. |
+| `const TRANSIENT_CEILING: Duration = Duration::from_secs(5)` (`ports`) | The longest wait on the short curve, and the watch period of a set that is there. |
+| `const REFUSAL_FLOOR: Duration = Duration::from_secs(2)` (`ports`) | The first wait when there is no MIDI subsystem. |
+| `const REFUSAL_CEILING: Duration = Duration::from_secs(60)` (`ports`) | The longest wait on the long curve. |
+| `struct Pace` (`ports`) | When to ask again, from what the last scan found. |
+| `enum Found` (`ports`) | What a scan found. |
+| `fn after(&mut self, f: Found) -> Duration` (`ports`, `Pace`) | Gives the wait before the next scan, after a scan that found `f`. |
+| `const DEVICE_ROOT: &str = "APK.audio/System/Protocols/midi/Device"` (`wire`) | The bridge's root. |
+| `const SYSEX: &str = "SysEx"` (`wire`) | The leaf under `Dev<n>` that carries a SysEx message. |
+| `fn input_message(raw: &[u8]) -> Option<(String, String)>` (`wire`) | Gives the path and payload of one message read from a port. |
+| `fn output_message(topic: &str, payload: &str) -> Option<(usize, Vec<u8>)>` (`wire`) | Gives (port index, raw bytes) for `…Output/Dev1/Channel1/Note/60` and a payload, or `None` for a topic that names no message that this can send. |
+| `fn sysex_hex(bytes: &[u8]) -> String` (`wire`) | Gives bytes as `F0 00 66 F7`: upper-case hex, one space between bytes. |
+| `fn parse_sysex(text: &str) -> Option<Vec<u8>>` (`wire`) | Reads a SysEx payload as hex (spaces optional, any case). |
+| `fn split(bytes: &[u8]) -> Vec<Vec<u8>>` (`wire`) | Splits a byte stream into whole messages: SysEx to its F7, a status with its data bytes (running status kept), real-time bytes alone where they fall. |
+| `fn start()` | Starts the worker thread: the lists on their curves, the inputs attached on a change, the console read for changes. |
+| `fn status() -> Value` | Gives the reply of GET /api/midi. |
+| `fn control(d: &Obj<String, Value>) -> Result<Value, String>` | Applies POST /api/midi: a send by hand, or the settings (checked first, saved when changed). |
+| `fn analyzer_status(query: &str) -> Value` | Gives the reply of GET /api/midi/analyzer (?since=&lt;µs>: the rows after that time; without it, only the stats). |
+| `fn devices() -> Vec<wbs_plugin::Device>` | Gives the plugin's devices: the layer and its analyzer. |
+
+</details>
+
+### Face
+
+| Export | File | What it is |
+|---|---|---|
+| `class MidiView` | [web/index.ts](web/index.ts) | The MIDI and MIDI ANALYZER modules. |
+
+`data-*` handles (the code looks for them): `data-dm-up`, `data-midi`, `data-midi-an`, `data-midi-ch`, `data-midi-kind`, `data-midi-log`, `data-midi-map`, `data-midi-port`, `data-midi-state`, `data-midi-strip`, `data-midi-stuck`, `data-midi-val`, `data-step-dir`.
+
+`data-*` marks (the face writes them; the XTM's shell or CSS reads them): `data-rack-break`, `data-rack-group`, `data-rack-units`.
+<!-- /made:hooks -->
+
+## Build with it
+
+<!-- made:build -->
+The crate `wbs-midi` is a member of the workspace of the [Ward-Beck Audio Tap](https://github.com/WardBeckSystems/Ward-Beck-Audio-Tap), where this repo is `modules/MIDI.WBSps.ca`. It builds there, not alone. Another crate of the workspace uses it with:
+
+```toml
+[dependencies]
+wbs-midi = { path = "../../MIDI.WBSps.ca/rust" }
+```
+
+The example [rust/examples/use_it.rs](rust/examples/use_it.rs):
+
+```rust
+//! Uses the MIDI map without a port: a fader message becomes a move of the console, and a move becomes a message.
+//! Run it with `cargo run -p wbs-midi --example use_it`.
+
+use wbs_midi::map::{decode, encode, Ctl, Hui, Map};
+
+fn main() {
+    // CC 7 on MIDI channel 3, with BANK at CH 1: the fader of CH 3 goes to the top.
+    let heard = decode(Map::Cc, 1, &mut Hui::default(), &[0xB2, 7, 127]);
+    assert_eq!(heard.moves, [(3, Ctl::Lvl, 15.0)]);
+
+    // CH 3 goes on at the console: CC 20 on MIDI channel 3 goes out.
+    let sent = encode(Map::Cc, 1, 3, Ctl::On, 1.0, 0.0);
+    assert_eq!(sent, [0xB2, 20, 127]);
+    println!("heard {:?}, sent {sent:02X?}", heard.moves);
+}
+```
+
+Build and test:
+
+```sh
+git clone --recurse-submodules https://github.com/WardBeckSystems/Ward-Beck-Audio-Tap && cd Ward-Beck-Audio-Tap
+cargo test -p wbs-midi
+cargo run -p wbs-midi --example use_it
+
+# the face, in the XTM
+git clone --recurse-submodules https://github.com/WardBeckSystems/XTM.WBSps.ca && cd XTM.WBSps.ca
+npm install && npx vite
+```
+<!-- /made:build -->
+
+## Reuse it
+
+<!-- made:reuse -->
+- **As a Tap plugin**: `wbs-midi` plugs into the Audio Tap. Put it in the dependencies of `host/`; the host finds its `plug()`. Leave it out, and the Tap runs without it.
+- **As a face**: the XTM mounts this repo as `MIDI.WBSps.ca/`. The face imports the parts that it shares (the module shell, the dot screens) from the `src/` of the XTM, so it runs inside the XTM or a page with that folder. The XTM uses it so (`src/views/discovery-view.ts`):
+
+  ```ts
+  import { MidiView } from '../../MIDI.WBSps.ca/web';
+  ```
+- **Licence**: Apache 2.0 ([LICENSE](LICENSE), [NOTICE](NOTICE)). Keep the notices. Ward-Beck Systems is a trademark; the licence does not cover the name.
+<!-- /made:reuse -->
+
+## Test
+
+<!-- made:test -->
+The tests and the procedure by hand: [TEST.md](TEST.md). From the XTM's folder:
+
+```sh
+node tools/module-test.mjs MIDI.WBSps.ca
+```
+<!-- /made:test -->
 
 ## The layer
 
@@ -28,31 +350,6 @@ Per port: messages a second, last seen, clock and active sensing present, messag
 
 The face: 16 channel lamps (click one: that channel alone), PORT, filter keys NOTE / CC / PB / PC / SYSEX / CLOCK, PAUSE, CLEAR, the stuck notes, and the messages on the paper strip. Polled only while shown.
 
-## Controls
-
-| Control | What it does |
-|---|---|
-| ON | Starts and stops the layer and the Tap's own ports. The words beside it say `PORTS WBS XTM MIDI`, `OFF`, `NO TAP` or `NO MIDI ON THIS COMPUTER`. |
-| INPUT · OUTPUT | The port that the Tap listens to · the port that it also sends to. BACK and NEXT go through the list. |
-| MAP | WBS CC or Mackie HUI. The text below shows which message moves which control. |
-| BANK | The console channels that the map reaches: 16 with WBS CC, 8 with Mackie HUI. |
-| Channel lamps 1-16 | Light at each message on that channel. Push one to see that channel alone; push it again for all. |
-| PORT | The port that the analyzer shows, or every port. |
-| NOTE · CC · PB · PC · SYSEX · CLOCK | Show or hide that kind of message. |
-| PAUSE · CLEAR | Stops the list · empties it. |
-
-## API
-
-| Call | What |
-|---|---|
-| `GET /api/midi` | `{on, map, bank, in, out, ins, outs, virtual, attached, scan, absent, table, log}` |
-| `POST /api/midi` | any of `{"on": bool, "map": "cc" \| "hui", "bank": 1-121 (the first CH), "in": "*" \| "" \| name, "out": "" \| name}` |
-| `POST /api/midi` | `{"send": {"topic": "Output/Dev0/Channel1/Note/60", "payload": "100"}}`: one message in the wire grammar (Dev0 = the layer's outputs, Dev n = the n-th of `outs`); SysEx as `Output/Dev0/SysEx` with `"F0 … F7"` |
-| `GET /api/midi/analyzer?since=<µs>` | `{now, paused, filter, rows, next, ports, lamps, stuck}` (without `since`: the stats alone) |
-| `POST /api/midi/analyzer` | `{"clear": true}`, `{"pause": bool}`, `{"filter": {"port": name \| "", "channel": 0-16, "type": ["note", "cc", "pb", "pc", "sysex", "clock", "other"]}}` |
-
-Saved in `midi.json` beside the Tap's log (`WBS_MIDI_FILE` over it). The settings and the analyzer's PAUSE and CLEAR are parameters (`midi/…`), so NMOS IS-12, ST 2138, IS-07 and the API card reach them; the layer and the analyzer are devices of the plugin.
-
 ## Files
 
 | Path | What |
@@ -75,11 +372,7 @@ Saved in `midi.json` beside the Tap's log (`WBS_MIDI_FILE` over it). The setting
 
 ## Credit
 
-`wire.rs`, its vectors, the port supervision (`is_own_port`, the two retry curves, an empty bench told apart from no MIDI subsystem) and the SysEx both ways come from APK.plugin.protocol.MIDI (LikeDotAudio, a private repository; Anthony Kuzub, APK.audio, MIT).
-
-## Test
-
-[TEST.md](TEST.md).
+`wire.rs`, its vectors, the port supervision (`is_own_port`, the two retry curves, an empty bench told apart from no MIDI subsystem) and the SysEx both ways come from APK.plugin.protocol.MIDI (LikeDotAudio, a private repository; APK.audio, MIT).
 
 ## Licence
 
