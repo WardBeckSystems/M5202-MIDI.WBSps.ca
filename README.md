@@ -3,8 +3,8 @@
 <!-- made:top -->
 | Module | What it does | Live module | Archive document | Core code |
 |---|---|---|---|---|
-| **M5202 MIDI** | MIDI MOVES THE CONSOLE, BOTH WAYS | [#discovery-10](https://xtm.wbsps.ca/#discovery-10) | new module | [wbs-midi](https://github.com/WardBeckSystems/MIDI.WBSps.ca/tree/main/rust/src) |
-| **M5202 MIDI Analyzer** | EVERY MIDI MESSAGE, DECODED | [#discovery-10](https://xtm.wbsps.ca/#discovery-10) | new module | [wbs-midi](https://github.com/WardBeckSystems/MIDI.WBSps.ca/tree/main/rust/src) |
+| **M5202 MIDI** | MIDI MOVES THE CONSOLE, BOTH WAYS | [#discovery-10](https://xtm.wbsps.ca/#discovery-10) | new module | [wbs-midi](https://github.com/WardBeckSystems/M5202-MIDI.WBSps.ca/tree/main/rust/src) |
+| **M5202 MIDI Analyzer** | EVERY MIDI MESSAGE, DECODED | [#discovery-10](https://xtm.wbsps.ca/#discovery-10) | new module | [wbs-midi](https://github.com/WardBeckSystems/M5202-MIDI.WBSps.ca/tree/main/rust/src) |
 <!-- /made:top -->
 
 The Ward-Beck Audio Tap's **MIDI**, as a module: its faces (`web/`, a tab of the XTM's CONTROL bay, **MIDI**: the MIDI module and the MIDI ANALYZER) and its Tap plugin (`rust/`, crate `wbs-midi`), together. Both faces carry the model number **M5202**; the word at the foot tells them apart (MIDI, ANALYZER).
@@ -167,7 +167,7 @@ All of them, with their values now: `GET /api/params`.
 <!-- made:hooks -->
 ### DSP and engine
 
-Crate [`wbs-midi`](https://github.com/WardBeckSystems/MIDI.WBSps.ca/tree/main/rust/src)
+Crate [`wbs-midi`](https://github.com/WardBeckSystems/M5202-MIDI.WBSps.ca/tree/main/rust/src)
 
 <details>
 <summary>75 public items</summary>

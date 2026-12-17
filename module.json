@@ -8,7 +8,7 @@
       "view": "discovery",
       "archive": null,
       "from": null,
-      "core": { "repo": "WardBeckSystems/MIDI.WBSps.ca", "path": "rust/src", "crate": "wbs-midi" },
+      "core": { "repo": "WardBeckSystems/M5202-MIDI.WBSps.ca", "path": "rust/src", "crate": "wbs-midi" },
       "engine": { "plugin": "midi", "device": "midi" },
       "io": { "in": "data", "out": "data" },
       "guide": [
@@ -27,7 +27,7 @@
       "view": "discovery",
       "archive": null,
       "from": null,
-      "core": { "repo": "WardBeckSystems/MIDI.WBSps.ca", "path": "rust/src", "crate": "wbs-midi" },
+      "core": { "repo": "WardBeckSystems/M5202-MIDI.WBSps.ca", "path": "rust/src", "crate": "wbs-midi" },
       "engine": { "plugin": "midi", "device": "analyzer" },
       "io": { "in": "data", "out": "none" },
       "guide": [
