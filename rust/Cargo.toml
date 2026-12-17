@@ -1,7 +1,7 @@
 # Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
 [package]
 name = "wbs-midi"
-description = "MIDI: the XTM's MIDI layer in the Tap (WBS CC and Mackie HUI to and from the FADERS rack, its own WBS XTM MIDI ports) and the MIDI ANALYZER"
+description = "MIDI: the XTM's MIDI layer in the Tap (WBS CC and Mackie HUI to and from the FADERS bucket, its own WBS XTM MIDI ports) and the MIDI ANALYZER"
 version.workspace = true
 edition.workspace = true
 license-file.workspace = true

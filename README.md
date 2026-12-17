@@ -1,6 +1,6 @@
 # MIDI · WBSps.ca
 
-The Ward-Beck Audio Tap's **MIDI**, as a module: its faces (`web/`, a tab of the XTM's CONTROL bay, **MIDI**: the MIDI module and the MIDI ANALYZER) and its Tap plugin (`rust/`, crate `wbs-midi`), together.
+The Ward-Beck Audio Tap's **MIDI**, as a module: its faces (`web/`, a tab of the XTM's CONTROL bay, **MIDI**: the MIDI module and the MIDI ANALYZER) and its Tap plugin (`rust/`, crate `wbs-midi`), together. Both faces carry the model number **M5202**; the word at the foot tells them apart (MIDI, ANALYZER).
 
 > "All of these conversions and hand offs should be there" · "all the modules do is control the tap portions that drive it" · "the midi needs an analyzer as well" (2026-12-12)
 
@@ -28,12 +28,25 @@ Per port: messages a second, last seen, clock and active sensing present, messag
 
 The face: 16 channel lamps (click one: that channel alone), PORT, filter keys NOTE / CC / PB / PC / SYSEX / CLOCK, PAUSE, CLEAR, the stuck notes, and the messages on the paper strip. Polled only while shown.
 
+## Controls
+
+| Control | What it does |
+|---|---|
+| ON | Starts and stops the layer and the Tap's own ports. The words beside it say `PORTS WBS XTM MIDI`, `OFF`, `NO TAP` or `NO MIDI ON THIS COMPUTER`. |
+| INPUT · OUTPUT | The port that the Tap listens to · the port that it also sends to. BACK and NEXT go through the list. |
+| MAP | WBS CC or Mackie HUI. The text below shows which message moves which control. |
+| BANK | The console channels that the map reaches: 16 with WBS CC, 8 with Mackie HUI. |
+| Channel lamps 1-16 | Light at each message on that channel. Push one to see that channel alone; push it again for all. |
+| PORT | The port that the analyzer shows, or every port. |
+| NOTE · CC · PB · PC · SYSEX · CLOCK | Show or hide that kind of message. |
+| PAUSE · CLEAR | Stops the list · empties it. |
+
 ## API
 
 | Call | What |
 |---|---|
 | `GET /api/midi` | `{on, map, bank, in, out, ins, outs, virtual, attached, scan, absent, table, log}` |
-| `POST /api/midi` | any of `{"on": bool, "map": "cc" \| "hui", "bank": 1-41 (the first CH), "in": "*" \| "" \| name, "out": "" \| name}` |
+| `POST /api/midi` | any of `{"on": bool, "map": "cc" \| "hui", "bank": 1-121 (the first CH), "in": "*" \| "" \| name, "out": "" \| name}` |
 | `POST /api/midi` | `{"send": {"topic": "Output/Dev0/Channel1/Note/60", "payload": "100"}}`: one message in the wire grammar (Dev0 = the layer's outputs, Dev n = the n-th of `outs`); SysEx as `Output/Dev0/SysEx` with `"F0 … F7"` |
 | `GET /api/midi/analyzer?since=<µs>` | `{now, paused, filter, rows, next, ports, lamps, stuck}` (without `since`: the stats alone) |
 | `POST /api/midi/analyzer` | `{"clear": true}`, `{"pause": bool}`, `{"filter": {"port": name \| "", "channel": 0-16, "type": ["note", "cc", "pb", "pc", "sysex", "clock", "other"]}}` |
@@ -56,6 +69,7 @@ Saved in `midi.json` beside the Tap's log (`WBS_MIDI_FILE` over it). The setting
 | `rust/src/wire.rs` | the grammar of one message, both ways |
 | `rust/src/analyzer.rs` | the ring, the decoding, the stats |
 | `rust/src/plugin.rs` | the plugin: routes, parameters, start |
+| `rust/examples/use_it.rs` | the map in a program of its own, with no port |
 | `rust/vectors/midi_wire.json` | the wire grammar's test vectors |
 | `test/module-test.json` | what `node tools/module-test.mjs MIDI.WBSps.ca` checks |
 

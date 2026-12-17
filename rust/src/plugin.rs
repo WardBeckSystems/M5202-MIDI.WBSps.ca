@@ -91,13 +91,13 @@ mod tests {
     }
 
     #[test]
-    /// The BANK range ends where Conf::apply ends it (CHANNELS - 7 = 41).
+    /// The BANK range ends where Conf::apply ends it (CHANNELS - 7 = 121).
     ///
-    /// Why: the face and POST /api/midi set banks up to 41; a smaller declared range shows them out of range.
+    /// Why: the face and POST /api/midi set banks up to 121; a smaller declared range shows them out of range.
     fn bank_range_ends_where_conf_ends_it() {
         let p = super::params().into_iter().find(|p| p.path == "midi/bank").expect("midi/bank");
         let wbs_plugin::params::Kind::Number { min, max, step, .. } = p.kind else { panic!("midi/bank is not a number") };
         assert_eq!((min, max, step), (1.0, (crate::map::CHANNELS - 7) as f64, 8.0));
-        assert!(p.body(&serde_json::json!(41)).is_ok(), "bank 41 must be accepted");
+        assert!(p.body(&serde_json::json!(121)).is_ok(), "bank 121 must be accepted");
     }
 }

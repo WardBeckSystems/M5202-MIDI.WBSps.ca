@@ -21,6 +21,8 @@ import { tapBase } from '../../src/core/tap-base';
 import { CHANNELS } from '../../src/modules/console-size';
 import { stepHtml, paintStep, stepScreenClick, type StepOpt } from '../../src/views/xtm/lib/dot-step';
 
+/** The model number on both faces (the words at the foot tell them apart). Why: hold it for the module's board. */
+const MODEL = 'M5202';
 /** The TAP's address. Why: the face reads and sets the TAP's MIDI layer. */
 const DAEMON = tapBase();
 /** The poll period of the MIDI module (ms). Why: the settings and the port lists change slowly. */
@@ -68,7 +70,7 @@ export class MidiView {
       `<div class="drawer-row"><label for="${id}">${label}</label><select id="${id}" class="ctrl-select"></select></div>`;
     this.el.innerHTML = `
       <section class="dv-m498 midi-mod" data-rack-break="page" data-rack-group="MIDI" data-rack-units="4" style="--rack-units:4" aria-label="MIDI">
-        <div class="dv-m498-top"><span>WBS</span><i class="dv-screw"></i><span>MIDI</span></div><div class="wbs-mod-does">MIDI</div>
+        <div class="dv-m498-top"><span>WBS</span><i class="dv-screw"></i><span>${MODEL}</span></div><div class="wbs-mod-does">MIDI</div>
         <div class="midi-card">
           <div class="drawer-section-sub">MIDI IN → CONSOLE → MIDI OUT</div>
           <div class="midi-keys"><button type="button" class="dv-key" data-midi="on" aria-pressed="false" title="The MIDI layer in the TAP, and its own ports WBS XTM MIDI">ON</button>
@@ -83,7 +85,7 @@ export class MidiView {
         <i class="dv-screw dv-screw-bottom"></i>
       </section>
       <section class="dv-m498 midi-an" data-rack-group="MIDI" data-rack-units="4" style="--rack-units:4" aria-label="MIDI ANALYZER">
-        <div class="dv-m498-top"><span>WBS</span><i class="dv-screw"></i><span>MIDI</span></div><div class="wbs-mod-does">ANALYZER</div>
+        <div class="dv-m498-top"><span>WBS</span><i class="dv-screw"></i><span>${MODEL}</span></div><div class="wbs-mod-does">ANALYZER</div>
         <div class="midi-lamps">${Array.from({ length: 16 }, (_, i) => `<button type="button" class="midi-lamp" data-midi-ch="${i + 1}" title="Channel ${i + 1}: click for it alone"><i class="ir-led ir-led-green"></i><span>${i + 1}</span></button>`).join('')}</div>
         <div class="drawer-row"><label for="midiAnPort">Port</label><select id="midiAnPort" class="ctrl-select"></select></div>
         <div class="midi-keys">${KINDS.map(([k, l]) => `<button type="button" class="dv-key dv-on" data-midi-kind="${k}" aria-pressed="true">${l}</button>`).join('')}</div>

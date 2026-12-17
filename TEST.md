@@ -29,7 +29,7 @@ What `aconnect -l` shows (Linux):
 
 ## By hand
 
-1. CONTROL ▸ MIDI. **ON**: the state reads `PORTS WBS XTM MIDI`. `aconnect -l` (Linux) lists `WBS XTM MIDI`; a DAW lists it as an input and an output.
+1. CONTROL ▸ MIDI. Both modules show M5202 at the top right. **ON**: the state reads `PORTS WBS XTM MIDI`. `aconnect -l` (Linux) lists `WBS XTM MIDI`; a DAW lists it as an input and an output.
 2. Plug a keyboard or controller in: within 5 s it is in INPUT's list and in the analyzer's PORT list, and its channel lamps light as it plays.
 3. MAP WBS CC, BANK CH 1-16: send CC 7 on MIDI channel 3. FADERS CH 3 moves; the analyzer row says `→ CH 3 FADER …`.
 4. Move FADERS CH 3 by hand: CC 7 on MIDI channel 3 goes out on `WBS XTM MIDI` (and OUTPUT), an `OUT` row each; nothing comes back in as a move (`echo suppressed` if a loop sends it back).

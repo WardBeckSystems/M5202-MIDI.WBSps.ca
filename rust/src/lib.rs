@@ -31,7 +31,7 @@
 //!
 //! API:
 //! - GET  /api/midi: {on, map, bank, in, out, ins: [names], outs: [names], virtual, scan, absent, table, log}
-//! - POST /api/midi: any of {"on": bool, "map": "cc"|"hui", "bank": 1-41 (the first CH), "in": "*"|""|name,
+//! - POST /api/midi: any of {"on": bool, "map": "cc"|"hui", "bank": 1-121 (the first CH), "in": "*"|""|name,
 //!   "out": ""|name};
 //!   {"send": {"topic": "Output/Dev0/Channel1/Note/60", "payload": "100"}} (wire.rs; Dev0 = the layer's outputs,
 //!   Dev n = the n-th of outs)

@@ -1,0 +1,42 @@
+{
+  "modules": [
+    {
+      "model": "M5202",
+      "name": "MIDI",
+      "foot": "MIDI",
+      "does": "MIDI MOVES THE CONSOLE, BOTH WAYS",
+      "view": "discovery",
+      "archive": null,
+      "from": null,
+      "core": { "repo": "WardBeckSystems/MIDI.WBSps.ca", "path": "rust/src", "crate": "wbs-midi" },
+      "engine": { "plugin": "midi", "device": "midi" },
+      "io": { "in": "data", "out": "data" },
+      "guide": [
+        "PUSH ON. The key lights.",
+        "PICK your controller at INPUT.",
+        "PICK WBS CC or Mackie HUI at MAP.",
+        "PICK the console channels at BANK.",
+        "WATCH the FADERS follow your controller."
+      ]
+    },
+    {
+      "model": "M5202",
+      "name": "MIDI Analyzer",
+      "foot": "ANALYZER",
+      "does": "EVERY MIDI MESSAGE, DECODED",
+      "view": "discovery",
+      "archive": null,
+      "from": null,
+      "core": { "repo": "WardBeckSystems/MIDI.WBSps.ca", "path": "rust/src", "crate": "wbs-midi" },
+      "engine": { "plugin": "midi", "device": "analyzer" },
+      "io": { "in": "data", "out": "none" },
+      "guide": [
+        "PICK a port at PORT.",
+        "PUSH a channel lamp for that channel alone.",
+        "PUSH NOTE to hide or show notes.",
+        "PUSH PAUSE to stop the list.",
+        "WATCH each message and what it moved."
+      ]
+    }
+  ]
+}

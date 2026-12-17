@@ -70,13 +70,21 @@ pub fn fader_db(pos: f64) -> f64 {
 /// A control of a console channel that the maps reach. Why: both maps and the echo guard name controls by it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Ctl {
+    /// FADER, in dB (FADER_OFF to FADER_MAX, on the fader's taper).
     Lvl,
+    /// PAN: -1 left, 0 centre, 1 right.
     Pan,
+    /// SENS, in dB (SENS_MIN to SENS_MAX).
     Sens,
+    /// AUX send 1 to 4, in dB (AUX_OFF to AUX_MAX).
     Aux(u8),
+    /// CH ON: 1 is on, 0 is off.
     On,
+    /// SOLO: 1 is on, 0 is off.
     Solo,
+    /// FLT, the filter: 1 is in, 0 is out.
     Filt,
+    /// COMP, the compressor: 1 is in, 0 is out.
     Comp,
 }
 
@@ -186,8 +194,10 @@ impl Ctl {
 /// The map in use: WBS CC or Mackie HUI. Why: the setting MAP picks it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum Map {
+    /// WBS CC: a MIDI channel for each console channel, a CC number for each control.
     #[default]
     Cc,
+    /// Mackie HUI: eight strips on MIDI channel 1.
     Hui,
 }
 
@@ -231,7 +241,9 @@ pub struct Hui {
 /// Why: decode gives it to layer.rs, which moves the console and answers.
 #[derive(Debug, Default, PartialEq)]
 pub struct Decoded {
+    /// The moves of the console: the channel (from 1), the control, the value.
     pub moves: Vec<(usize, Ctl, f64)>,
+    /// The bytes to send back (the answer to a HUI ping), or none.
     pub reply: Vec<u8>,
     /// Why nothing moved ("" when something did).
     pub note: &'static str,
