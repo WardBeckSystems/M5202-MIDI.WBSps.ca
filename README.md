@@ -43,7 +43,7 @@ Open the XTM at [#discovery-10](https://xtm.wbsps.ca/#discovery-10). The [Ward-B
 
 1. PUSH ON until the key lights.
 2. PICK your controller at INPUT.
-3. PICK WBS CC or Mackie HUI at MAP.
+3. PICK the map of your controller at MAP.
 4. PICK the console channels at BANK.
 5. WATCH the faders follow your controller.
 
