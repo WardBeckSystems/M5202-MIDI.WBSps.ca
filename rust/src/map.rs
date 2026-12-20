@@ -1,20 +1,23 @@
 // Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
-//! The two maps between MIDI and the console (the FADERS rack), as the XTM's browser layer had them, now in the Tap.
+//! The two maps between MIDI (Musical Instrument Digital Interface) and the console (the FADERS rack), as the XTM
+//! (Ward-Beck XTM console)'s browser layer had them, now in the Tap.
 //!
 //! The user asked for them (user, 2026-12-06: "a midi layer in the settings that maps the midi input to all the
 //! controllers and then generates an equivalent channel and value output accordingly"; "the console to be mapped to
 //! HUI ... so it generates and creates hui ... mackie hui"), and then in the Tap (user, 2026-12-12: "All of these
 //! conversions and hand offs should be there").
 //!
-//! - WBS CC: MIDI channel n = console CH BANK+n-1 (16 MIDI channels: BANK 1 = CH 1-16, BANK 9 = CH 9-24).
-//!   CC 7 FADER, CC 10 PAN, CC 12 SENS, CC 16-19 AUX 1-4 (0-127 across the range of each control).
-//!   CC 20 CH ON, CC 21 SOLO, CC 22 FLT, CC 23 COMP (≥ 64 = in).
-//! - HUI: the console is a Mackie HUI surface on MIDI channel 1: strips 1-8 = CH BANK…BANK+7. Faders 14-bit
-//!   (B0 0z / 2z) with touch. V-pots = PAN (B0 4z deltas out, rings B0 1z in). MUTE (= not CH ON) and SOLO switches
+//! - WBS (Ward-Beck Systems) CC (Control Change): MIDI channel n = console channel BANK+n-1 (16 MIDI channels:
+//!   BANK 1 = channels 1-16, BANK 9 = channels 9-24).
+//!   CC 7 FADER, CC 10 PAN, CC 12 SENS (sensitivity), CC 16-19 auxiliary sends 1-4 (0-127 across the range of each
+//!   control). CC 20 channel ON, CC 21 SOLO, CC 22 filter, CC 23 compressor (≥ 64 = in).
+//! - HUI (Human User Interface): the console is a Mackie HUI surface on MIDI channel 1: strips 1-8 = channels
+//!   BANK…BANK+7. Faders 14-bit (B0 0z / 2z) with touch. V-pots = PAN (B0 4z deltas out, rings B0 1z in). MUTE
+//!   (= not channel ON) and SOLO switches
 //!   (B0 0F zone / 2F port). The ping is answered (90 00 7F).
 //!
 //! Why a separate file: the maps are one job with no I/O: bytes in → moves, a change → bytes out. layer.rs owns the
-//! console and the echo guard, and worker.rs owns the ports. Used by layer.rs, conf.rs (Map, CHANNELS) and lib.rs
+//! console and the echo guard, and worker.rs owns the ports. Used by layer.rs, configuration.rs (Map, CHANNELS) and lib.rs
 //! (the MAP table).
 
 use serde_json::{json, Value};
@@ -24,44 +27,44 @@ use serde_json::{json, Value};
 ///
 /// Why: the maps and the BANK check stop at the last channel.
 pub const CHANNELS: usize = 128;
-/// The fader's bottom (off), in dB. Why: the taper and the CC scale end here.
+/// The fader's bottom (off), in decibels. Why: the taper and the CC scale end here.
 pub const FADER_OFF: f64 = -80.0;
-/// The fader's top, as gain in dB; unity (0 dB) is the −15 mark (user, 2026-12-16). Why: CC 127 and the HUI top are this level.
-pub const FADER_MAX: f64 = 15.0;
-/// The bottom of an AUX send, in dB. Why: CC 0 is this level.
-pub const AUX_OFF: f64 = -60.0;
-/// The top of an AUX send, in dB. Why: CC 127 is this level.
-pub const AUX_MAX: f64 = 10.0;
-/// The bottom of SENS, in dB. Why: CC 0 is this gain.
-pub const SENS_MIN: f64 = -20.0;
-/// The top of SENS, in dB. Why: CC 127 is this gain.
-pub const SENS_MAX: f64 = 20.0;
+/// The fader's top, as gain in decibels; unity (0 decibels) is the −15 mark (user, 2026-12-16). Why: CC 127 and the HUI top are this level.
+pub const FADER_MAXIMUM: f64 = 15.0;
+/// The bottom of an auxiliary send, in decibels. Why: CC 0 is this level.
+pub const AUXILIARY_OFF: f64 = -60.0;
+/// The top of an auxiliary send, in decibels. Why: CC 127 is this level.
+pub const AUXILIARY_MAXIMUM: f64 = 10.0;
+/// The bottom of SENS (sensitivity), in decibels. Why: CC 0 is this gain.
+pub const SENSITIVITY_MINIMUM: f64 = -20.0;
+/// The top of SENS (sensitivity), in decibels. Why: CC 127 is this gain.
+pub const SENSITIVITY_MAXIMUM: f64 = 20.0;
 
 /// The P&G fader's taper (Faders.WBSps.ca/web/faders.ts FADER_TAPER). Why: a motor fader must travel as the cap does.
 const TAPER: [(f64, f64); 11] = [
-    (FADER_MAX, 1.0), (10.0, 0.8784), (5.0, 0.7621), (0.0, 0.6315), (-5.0, 0.517), (-15.0, 0.3918), (-25.0, 0.2683),
+    (FADER_MAXIMUM, 1.0), (10.0, 0.8784), (5.0, 0.7621), (0.0, 0.6315), (-5.0, 0.517), (-15.0, 0.3918), (-25.0, 0.2683),
     (-35.0, 0.1556), (-45.0, 0.1002), (-55.0, 0.0465), (FADER_OFF, 0.0),
 ];
 
 /// Gives the position of the cap for a level: 0 bottom … 1 top. Why: CC and HUI send the cap's position.
-pub fn fader_pos(db: f64) -> f64 {
-    let v = db.clamp(FADER_OFF, FADER_MAX);
-    for w in TAPER.windows(2) {
-        let ((d0, p0), (d1, p1)) = (w[0], w[1]);
-        if v >= d1 {
-            return p1 + (v - d1) / (d0 - d1) * (p0 - p1);
+pub fn fader_position(decibels: f64) -> f64 {
+    let level = decibels.clamp(FADER_OFF, FADER_MAXIMUM);
+    for pair in TAPER.windows(2) {
+        let ((upper_decibels, upper_position), (lower_decibels, lower_position)) = (pair[0], pair[1]);
+        if level >= lower_decibels {
+            return lower_position + (level - lower_decibels) / (upper_decibels - lower_decibels) * (upper_position - lower_position);
         }
     }
     0.0
 }
 
-/// Gives the level for a position of the cap, to the half dB (the bottom is off). Why: CC and HUI in set the level.
-pub fn fader_db(pos: f64) -> f64 {
-    let p = pos.clamp(0.0, 1.0);
-    for w in TAPER.windows(2) {
-        let ((d0, p0), (d1, p1)) = (w[0], w[1]);
-        if p >= p1 {
-            return ((d1 + (p - p1) / (p0 - p1) * (d0 - d1)) * 2.0).round() / 2.0;
+/// Gives the level for a position of the cap, to the half decibel (the bottom is off). Why: CC and HUI in set the level.
+pub fn fader_decibels(position: f64) -> f64 {
+    let clamped_position = position.clamp(0.0, 1.0);
+    for pair in TAPER.windows(2) {
+        let ((upper_decibels, upper_position), (lower_decibels, lower_position)) = (pair[0], pair[1]);
+        if clamped_position >= lower_position {
+            return ((lower_decibels + (clamped_position - lower_position) / (upper_position - lower_position) * (upper_decibels - lower_decibels)) * 2.0).round() / 2.0;
         }
     }
     FADER_OFF
@@ -69,124 +72,124 @@ pub fn fader_db(pos: f64) -> f64 {
 
 /// A control of a console channel that the maps reach. Why: both maps and the echo guard name controls by it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Ctl {
-    /// FADER, in dB (FADER_OFF to FADER_MAX, on the fader's taper).
-    Lvl,
+pub enum Control {
+    /// FADER, in decibels (FADER_OFF to FADER_MAXIMUM, on the fader's taper).
+    Level,
     /// PAN: -1 left, 0 centre, 1 right.
     Pan,
-    /// SENS, in dB (SENS_MIN to SENS_MAX).
-    Sens,
-    /// AUX send 1 to 4, in dB (AUX_OFF to AUX_MAX).
-    Aux(u8),
-    /// CH ON: 1 is on, 0 is off.
+    /// SENS (sensitivity), in decibels (SENSITIVITY_MINIMUM to SENSITIVITY_MAXIMUM).
+    Sensitivity,
+    /// Auxiliary send 1 to 4, in decibels (AUXILIARY_OFF to AUXILIARY_MAXIMUM).
+    Auxiliary(u8),
+    /// Channel ON: 1 is on, 0 is off.
     On,
     /// SOLO: 1 is on, 0 is off.
     Solo,
-    /// FLT, the filter: 1 is in, 0 is out.
-    Filt,
-    /// COMP, the compressor: 1 is in, 0 is out.
-    Comp,
+    /// The filter: 1 is in, 0 is out.
+    Filter,
+    /// The compressor: 1 is in, 0 is out.
+    Compressor,
 }
 
 /// Each control, in CC order. Why: the console read and the CC decode walk them.
-pub const CTLS: [Ctl; 11] = [Ctl::Lvl, Ctl::Pan, Ctl::Sens, Ctl::Aux(1), Ctl::Aux(2), Ctl::Aux(3), Ctl::Aux(4), Ctl::On, Ctl::Solo, Ctl::Filt, Ctl::Comp];
+pub const CONTROLS: [Control; 11] = [Control::Level, Control::Pan, Control::Sensitivity, Control::Auxiliary(1), Control::Auxiliary(2), Control::Auxiliary(3), Control::Auxiliary(4), Control::On, Control::Solo, Control::Filter, Control::Compressor];
 
 /// What each control is, and its scales.
-impl Ctl {
+impl Control {
     /// Gives the WBS CC number of the control. Why: the CC map sends and reads it.
     pub fn cc(self) -> u8 {
         match self {
-            Ctl::Lvl => 7,
-            Ctl::Pan => 10,
-            Ctl::Sens => 12,
-            Ctl::Aux(k) => 15 + k,
-            Ctl::On => 20,
-            Ctl::Solo => 21,
-            Ctl::Filt => 22,
-            Ctl::Comp => 23,
+            Control::Level => 7,
+            Control::Pan => 10,
+            Control::Sensitivity => 12,
+            Control::Auxiliary(send) => 15 + send,
+            Control::On => 20,
+            Control::Solo => 21,
+            Control::Filter => 22,
+            Control::Compressor => 23,
         }
     }
     /// Gives the control of a WBS CC number. Why: the CC map reads it.
-    pub fn from_cc(cc: u8) -> Option<Ctl> {
-        CTLS.into_iter().find(|c| c.cc() == cc)
+    pub fn from_cc(cc: u8) -> Option<Control> {
+        CONTROLS.into_iter().find(|control| control.cc() == cc)
     }
     /// Gives the name of the control as the console shows it. Why: the log and the analyzer rows name it.
     pub fn name(self) -> String {
         match self {
-            Ctl::Lvl => "FADER".into(),
-            Ctl::Pan => "PAN".into(),
-            Ctl::Sens => "SENS".into(),
-            Ctl::Aux(k) => format!("AUX {k}"),
-            Ctl::On => "CH ON".into(),
-            Ctl::Solo => "SOLO".into(),
-            Ctl::Filt => "FLT".into(),
-            Ctl::Comp => "COMP".into(),
+            Control::Level => "FADER".into(),
+            Control::Pan => "PAN".into(),
+            Control::Sensitivity => "SENS".into(),
+            Control::Auxiliary(send) => format!("AUX {send}"),
+            Control::On => "CH ON".into(),
+            Control::Solo => "SOLO".into(),
+            Control::Filter => "FLT".into(),
+            Control::Compressor => "COMP".into(),
         }
     }
     /// Tells if the control is a switch (in / out). Why: a switch reads ≥ 64 as in.
     pub fn switch(self) -> bool {
-        matches!(self, Ctl::On | Ctl::Solo | Ctl::Filt | Ctl::Comp)
+        matches!(self, Control::On | Control::Solo | Control::Filter | Control::Compressor)
     }
     /// Gives the range of a linear control, or None (the fader has a taper, a switch has two values).
     fn range(self) -> Option<(f64, f64)> {
         match self {
-            Ctl::Pan => Some((-1.0, 1.0)),
-            Ctl::Sens => Some((SENS_MIN, SENS_MAX)),
-            Ctl::Aux(_) => Some((AUX_OFF, AUX_MAX)),
+            Control::Pan => Some((-1.0, 1.0)),
+            Control::Sensitivity => Some((SENSITIVITY_MINIMUM, SENSITIVITY_MAXIMUM)),
+            Control::Auxiliary(_) => Some((AUXILIARY_OFF, AUXILIARY_MAXIMUM)),
             _ => None,
         }
     }
     /// Gives its value in one channel of GET /api/faders (`channels[n]`). Why: the console read compares it.
-    pub fn read(self, c: &Value) -> Option<f64> {
-        let b = |k: &str| c.get(k).and_then(Value::as_bool).map(|b| b as u8 as f64);
+    pub fn read(self, channel: &Value) -> Option<f64> {
+        let switch_of = |key: &str| channel.get(key).and_then(Value::as_bool).map(|is_on| is_on as u8 as f64);
         match self {
-            Ctl::Lvl => c["level_db"].as_f64(),
-            Ctl::Pan => c["pan"].as_f64(),
-            Ctl::Sens => Some(c["sens_db"].as_f64().unwrap_or(0.0)),
-            Ctl::Aux(k) => Some(c["aux"][k as usize - 1]["level_db"].as_f64().unwrap_or(AUX_OFF)),
-            Ctl::On => b("on"),
-            Ctl::Solo => b("solo"),
-            Ctl::Filt => b("filt"),
-            Ctl::Comp => b("comp"),
+            Control::Level => channel["level_db"].as_f64(),
+            Control::Pan => channel["pan"].as_f64(),
+            Control::Sensitivity => Some(channel["sens_db"].as_f64().unwrap_or(0.0)),
+            Control::Auxiliary(send) => Some(channel["aux"][send as usize - 1]["level_db"].as_f64().unwrap_or(AUXILIARY_OFF)),
+            Control::On => switch_of("on"),
+            Control::Solo => switch_of("solo"),
+            Control::Filter => switch_of("filt"),
+            Control::Compressor => switch_of("comp"),
         }
     }
     /// Gives the POST /api/faders body that sets it. Why: MIDI in sets the console with it.
-    pub fn body(self, ch: usize, v: f64) -> Value {
+    pub fn body(self, channel: usize, value: f64) -> Value {
         match self {
-            Ctl::Aux(k) => json!({"ch": ch, "aux": k, "level_db": v}),
-            Ctl::Lvl => json!({"ch": ch, "level_db": v}),
-            Ctl::Pan => json!({"ch": ch, "pan": v}),
-            Ctl::Sens => json!({"ch": ch, "sens_db": v}),
-            Ctl::On => json!({"ch": ch, "on": v >= 0.5}),
-            Ctl::Solo => json!({"ch": ch, "solo": v >= 0.5}),
-            Ctl::Filt => json!({"ch": ch, "filt": v >= 0.5}),
-            Ctl::Comp => json!({"ch": ch, "comp": v >= 0.5}),
+            Control::Auxiliary(send) => json!({"ch": channel, "aux": send, "level_db": value}),
+            Control::Level => json!({"ch": channel, "level_db": value}),
+            Control::Pan => json!({"ch": channel, "pan": value}),
+            Control::Sensitivity => json!({"ch": channel, "sens_db": value}),
+            Control::On => json!({"ch": channel, "on": value >= 0.5}),
+            Control::Solo => json!({"ch": channel, "solo": value >= 0.5}),
+            Control::Filter => json!({"ch": channel, "filt": value >= 0.5}),
+            Control::Compressor => json!({"ch": channel, "comp": value >= 0.5}),
         }
     }
-    /// Gives a value as text (IN / OUT, a pan, dB). Why: the log and the analyzer rows show it.
-    pub fn fmt(self, v: f64) -> String {
+    /// Gives a value as text (IN / OUT, a pan, decibels). Why: the log and the analyzer rows show it.
+    pub fn as_text(self, value: f64) -> String {
         if self.switch() {
-            (if v >= 0.5 { "IN" } else { "OUT" }).into()
-        } else if self == Ctl::Pan {
-            format!("{v:.2}")
+            (if value >= 0.5 { "IN" } else { "OUT" }).into()
+        } else if self == Control::Pan {
+            format!("{value:.2}")
         } else {
-            format!("{v:.1} dB")
+            format!("{value:.1} dB")
         }
     }
     /// Gives a value as 0 … 1 (for the fader: where the cap sits). Why: CC and HUI out scale it.
-    pub fn to_unit(self, v: f64) -> f64 {
+    pub fn to_unit(self, value: f64) -> f64 {
         match (self, self.range()) {
-            (Ctl::Lvl, _) => fader_pos(v),
-            (_, Some((a, b))) => (v.clamp(a, b) - a) / (b - a),
-            _ => v,
+            (Control::Level, _) => fader_position(value),
+            (_, Some((bottom, top))) => (value.clamp(bottom, top) - bottom) / (top - bottom),
+            _ => value,
         }
     }
     /// Gives the value of 0 … 1. Why: CC and HUI in scale it back.
-    pub fn from_unit(self, u: f64) -> f64 {
+    pub fn from_unit(self, unit: f64) -> f64 {
         match (self, self.range()) {
-            (Ctl::Lvl, _) => fader_db(u),
-            (_, Some((a, b))) => a + u.clamp(0.0, 1.0) * (b - a),
-            _ => (u >= 0.5) as u8 as f64,
+            (Control::Level, _) => fader_decibels(unit),
+            (_, Some((bottom, top))) => bottom + unit.clamp(0.0, 1.0) * (top - bottom),
+            _ => (unit >= 0.5) as u8 as f64,
         }
     }
 }
@@ -203,7 +206,7 @@ pub enum Map {
 
 /// The keys and widths of the maps.
 impl Map {
-    /// Gives the key of the map in the API ("cc", "hui"). Why: the API and midi.json name it so.
+    /// Gives the key of the map in the API (Application Programming Interface) ("cc", "hui"). Why: the API and midi.json name it so.
     pub fn key(self) -> &'static str {
         match self {
             Map::Cc => "cc",
@@ -211,8 +214,8 @@ impl Map {
         }
     }
     /// Gives the map of a key, or None. Why: the API and midi.json read it.
-    pub fn of(s: &str) -> Option<Map> {
-        match s {
+    pub fn of(key: &str) -> Option<Map> {
+        match key {
             "cc" => Some(Map::Cc),
             "hui" => Some(Map::Hui),
             _ => None,
@@ -227,22 +230,22 @@ impl Map {
     }
 }
 
-/// The state of a HUI host between messages: the zone that it addressed, and the MSB of each fader.
+/// The state of a HUI host between messages: the zone that it addressed, and the MSB (Most Significant Byte) of each fader.
 ///
 /// Why: a HUI switch and a 14-bit fader take two messages.
 #[derive(Clone, Debug, Default)]
 pub struct Hui {
     zone: Option<u8>,
-    msb: [u8; 8],
+    most_significant_bytes: [u8; 8],
 }
 
-/// What one message asks of the console: moves (CH, control, value), bytes to answer with, and what it was.
+/// What one message asks of the console: moves (channel, control, value), bytes to answer with, and what it was.
 ///
 /// Why: decode gives it to layer.rs, which moves the console and answers.
 #[derive(Debug, Default, PartialEq)]
 pub struct Decoded {
     /// The moves of the console: the channel (from 1), the control, the value.
-    pub moves: Vec<(usize, Ctl, f64)>,
+    pub moves: Vec<(usize, Control, f64)>,
     /// The bytes to send back (the answer to a HUI ping), or none.
     pub reply: Vec<u8>,
     /// Why nothing moved ("" when something did).
@@ -250,109 +253,109 @@ pub struct Decoded {
 }
 
 /// Gives what the console does for one message in. Why: layer.rs calls it for each message.
-pub fn decode(map: Map, bank: usize, hui: &mut Hui, d: &[u8]) -> Decoded {
-    let mut r = Decoded::default();
-    if d.len() < 2 {
-        r.note = "not mapped";
-        return r;
+pub fn decode(map: Map, bank: usize, hui: &mut Hui, message: &[u8]) -> Decoded {
+    let mut decoded = Decoded::default();
+    if message.len() < 2 {
+        decoded.note = "not mapped";
+        return decoded;
     }
-    let (st, chan, a, b) = (d[0] & 0xF0, (d[0] & 0x0F) as usize + 1, d[1], d.get(2).copied().unwrap_or(0));
-    let ch_ok = |ch: usize| (1..=CHANNELS).contains(&ch);
+    let (status, midi_channel, data_first, data_second) = (message[0] & 0xF0, (message[0] & 0x0F) as usize + 1, message[1], message.get(2).copied().unwrap_or(0));
+    let channel_ok = |channel: usize| (1..=CHANNELS).contains(&channel);
     match map {
         Map::Cc => {
-            let ch = bank + chan - 1;
-            match (st, Ctl::from_cc(a)) {
-                (0xB0, Some(k)) if ch_ok(ch) => r.moves.push((ch, k, k.from_unit(b as f64 / 127.0))),
-                (0xB0, Some(_)) => r.note = "past CH 128",
-                _ => r.note = "not mapped",
+            let channel = bank + midi_channel - 1;
+            match (status, Control::from_cc(data_first)) {
+                (0xB0, Some(control)) if channel_ok(channel) => decoded.moves.push((channel, control, control.from_unit(data_second as f64 / 127.0))),
+                (0xB0, Some(_)) => decoded.note = "past CH 128",
+                _ => decoded.note = "not mapped",
             }
         }
         Map::Hui => {
-            if st == 0x90 && a == 0 && b == 0 {
-                r.reply = vec![0x90, 0x00, 0x7F]; // The ping: answer "I am here".
-                r.note = "ping answered";
-                return r;
+            if status == 0x90 && data_first == 0 && data_second == 0 {
+                decoded.reply = vec![0x90, 0x00, 0x7F]; // The ping: answer "I am here".
+                decoded.note = "ping answered";
+                return decoded;
             }
-            if st != 0xB0 || chan != 1 {
-                r.note = "not mapped";
-                return r;
+            if status != 0xB0 || midi_channel != 1 {
+                decoded.note = "not mapped";
+                return decoded;
             }
-            match a {
+            match data_first {
                 0x00..=0x07 => {
-                    hui.msb[a as usize] = b; // The fader MSB. The LSB is the move.
-                    r.note = "fader MSB";
+                    hui.most_significant_bytes[data_first as usize] = data_second; // The fader MSB. The LSB (Least Significant Byte) is the move.
+                    decoded.note = "fader MSB";
                 }
                 0x20..=0x27 => {
-                    let z = (a - 0x20) as usize;
-                    let v14 = ((hui.msb[z] as u32) << 7) | b as u32;
-                    if ch_ok(bank + z) {
-                        r.moves.push((bank + z, Ctl::Lvl, Ctl::Lvl.from_unit(v14 as f64 / 16383.0)));
+                    let strip = (data_first - 0x20) as usize;
+                    let fourteen_bit = ((hui.most_significant_bytes[strip] as u32) << 7) | data_second as u32;
+                    if channel_ok(bank + strip) {
+                        decoded.moves.push((bank + strip, Control::Level, Control::Level.from_unit(fourteen_bit as f64 / 16383.0)));
                     }
                 }
                 0x10..=0x17 => {
-                    let pos = b & 0x0F; // The V-pot ring: the pan.
-                    if (1..=11).contains(&pos) && ch_ok(bank + (a - 0x10) as usize) {
-                        r.moves.push((bank + (a - 0x10) as usize, Ctl::Pan, (pos as f64 - 6.0) / 5.0));
+                    let ring_position = data_second & 0x0F; // The V-pot ring: the pan.
+                    if (1..=11).contains(&ring_position) && channel_ok(bank + (data_first - 0x10) as usize) {
+                        decoded.moves.push((bank + (data_first - 0x10) as usize, Control::Pan, (ring_position as f64 - 6.0) / 5.0));
                     } else {
-                        r.note = "ring off";
+                        decoded.note = "ring off";
                     }
                 }
                 0x0C => {
-                    hui.zone = Some(b); // The LED zone.
-                    r.note = "LED zone";
+                    hui.zone = Some(data_second); // The LED zone.
+                    decoded.note = "LED zone";
                 }
-                0x2C => match hui.zone.filter(|z| *z <= 7) {
-                    Some(z) => {
-                        let (port, lit, ch) = (b & 0x0F, b & 0x40 != 0, bank + z as usize);
+                0x2C => match hui.zone.filter(|strip| *strip <= 7) {
+                    Some(strip) => {
+                        let (port, lit, channel) = (data_second & 0x0F, data_second & 0x40 != 0, bank + strip as usize);
                         match port {
-                            2 if ch_ok(ch) => r.moves.push((ch, Ctl::On, if lit { 0.0 } else { 1.0 })),
-                            3 if ch_ok(ch) => r.moves.push((ch, Ctl::Solo, if lit { 1.0 } else { 0.0 })),
-                            _ => r.note = "LED not mapped",
+                            2 if channel_ok(channel) => decoded.moves.push((channel, Control::On, if lit { 0.0 } else { 1.0 })),
+                            3 if channel_ok(channel) => decoded.moves.push((channel, Control::Solo, if lit { 1.0 } else { 0.0 })),
+                            _ => decoded.note = "LED not mapped",
                         }
                     }
-                    None => r.note = "LED outside the strips",
+                    None => decoded.note = "LED outside the strips",
                 },
-                _ => r.note = "not mapped",
+                _ => decoded.note = "not mapped",
             }
         }
     }
-    r
+    decoded
 }
 
 /// Gives the bytes that press a HUI switch on strip `z` (zone, port down, zone, port up). Why: MUTE and SOLO out.
-fn press(z: u8, port: u8) -> Vec<u8> {
-    vec![0xB0, 0x0F, z, 0xB0, 0x2F, 0x40 | port, 0xB0, 0x0F, z, 0xB0, 0x2F, port]
+fn press(strip: u8, port: u8) -> Vec<u8> {
+    vec![0xB0, 0x0F, strip, 0xB0, 0x2F, 0x40 | port, 0xB0, 0x0F, strip, 0xB0, 0x2F, port]
 }
 /// Gives the bytes of a HUI fader touched or released. Why: a HUI host moves a fader only while it is touched.
-pub fn touch(z: u8, on: bool) -> Vec<u8> {
-    vec![0xB0, 0x0F, z, 0xB0, 0x2F, if on { 0x40 } else { 0x00 }]
+pub fn touch(strip: u8, on: bool) -> Vec<u8> {
+    vec![0xB0, 0x0F, strip, 0xB0, 0x2F, if on { 0x40 } else { 0x00 }]
 }
 
 /// Gives the bytes out for one console change (empty when the map has nothing for it). For a HUI fader, the caller
 /// adds the touch (touch(z, true) first, touch(z, false) when it stops).
 ///
 /// Why: layer.rs sends each console change with it.
-pub fn encode(map: Map, bank: usize, ch: usize, k: Ctl, v: f64, prev: f64) -> Vec<u8> {
-    let Some(off) = ch.checked_sub(bank).filter(|o| *o < map.width()) else { return Vec::new() };
+pub fn encode(map: Map, bank: usize, channel: usize, control: Control, value: f64, previous: f64) -> Vec<u8> {
+    let Some(offset) = channel.checked_sub(bank).filter(|offset| *offset < map.width()) else { return Vec::new() };
     match map {
-        Map::Cc => vec![0xB0 | off as u8, k.cc(), (k.to_unit(v) * 127.0).round() as u8],
+        Map::Cc => vec![0xB0 | offset as u8, control.cc(), (control.to_unit(value) * 127.0).round() as u8],
         Map::Hui => {
-            let z = off as u8;
-            match k {
-                Ctl::Lvl => {
-                    let v14 = (k.to_unit(v) * 16383.0).round() as u16;
-                    vec![0xB0, z, (v14 >> 7) as u8, 0xB0, 0x20 + z, (v14 & 0x7F) as u8]
+            let strip = offset as u8;
+            match control {
+                Control::Level => {
+                    let fourteen_bit = (control.to_unit(value) * 16383.0).round() as u16;
+                    vec![0xB0, strip, (fourteen_bit >> 7) as u8, 0xB0, 0x20 + strip, (fourteen_bit & 0x7F) as u8]
                 }
-                Ctl::Pan => {
-                    let steps = ((v - prev) * 32.0).round().clamp(-63.0, 63.0) as i8;
+                Control::Pan => {
+                    let steps = ((value - previous) * 32.0).round().clamp(-63.0, 63.0) as i8;
                     match steps {
                         0 => Vec::new(),
-                        s if s > 0 => vec![0xB0, 0x40 + z, 0x40 | s as u8],
-                        s => vec![0xB0, 0x40 + z, (-s) as u8],
+                        step_count if step_count > 0 => vec![0xB0, 0x40 + strip, 0x40 | step_count as u8],
+                        step_count => vec![0xB0, 0x40 + strip, (-step_count) as u8],
                     }
                 }
-                Ctl::On => press(z, 2),
-                Ctl::Solo => press(z, 3),
+                Control::On => press(strip, 2),
+                Control::Solo => press(strip, 3),
                 _ => Vec::new(),
             }
         }
@@ -364,11 +367,11 @@ pub fn table(map: Map, bank: usize) -> String {
     match map {
         Map::Cc => {
             let last = (bank + 15).min(CHANNELS);
-            let mut s = format!("MIDI ch 1-{} = CH {bank}-{last}\n", last - bank + 1);
-            for k in CTLS {
-                s.push_str(&format!("CC {:>2}  {}\n", k.cc(), k.name()));
+            let mut text = format!("MIDI ch 1-{} = CH {bank}-{last}\n", last - bank + 1);
+            for control in CONTROLS {
+                text.push_str(&format!("CC {:>2}  {}\n", control.cc(), control.name()));
             }
-            s.trim_end().into()
+            text.trim_end().into()
         }
         Map::Hui => format!("HUI on MIDI ch 1, strips 1-8 = CH {bank}-{}\nFADER 14-bit + touch · V-POT = PAN\nMUTE = CH ON off · SOLO · ping answered", (bank + 7).min(CHANNELS)),
     }
@@ -380,84 +383,84 @@ mod tests {
 
     #[test]
     fn the_taper_is_the_faces() {
-        assert_eq!(fader_pos(15.0), 1.0);
-        assert_eq!(fader_pos(0.0), 0.6315, "unity is the −15 mark");
-        assert_eq!(fader_pos(-80.0), 0.0);
-        assert!((fader_pos(-5.0) - 0.517).abs() < 1e-9);
-        for db in [-55.0, -40.0, -12.5, -3.0, 0.0, 7.5, 15.0] {
-            assert_eq!(fader_db(fader_pos(db)), db);
+        assert_eq!(fader_position(15.0), 1.0);
+        assert_eq!(fader_position(0.0), 0.6315, "unity is the −15 mark");
+        assert_eq!(fader_position(-80.0), 0.0);
+        assert!((fader_position(-5.0) - 0.517).abs() < 1e-9);
+        for decibels in [-55.0, -40.0, -12.5, -3.0, 0.0, 7.5, 15.0] {
+            assert_eq!(fader_decibels(fader_position(decibels)), decibels);
         }
-        assert_eq!(fader_db(0.0), FADER_OFF);
+        assert_eq!(fader_decibels(0.0), FADER_OFF);
     }
 
     #[test]
     fn cc_in_moves_the_channel_of_the_midi_channel() {
-        let mut h = Hui::default();
-        let d = decode(Map::Cc, 1, &mut h, &[0xB2, 7, 127]);
-        assert_eq!(d.moves, vec![(3, Ctl::Lvl, FADER_MAX)]);
-        let d = decode(Map::Cc, 9, &mut h, &[0xB0, 10, 0]);
-        assert_eq!(d.moves, vec![(9, Ctl::Pan, -1.0)]);
-        let d = decode(Map::Cc, 1, &mut h, &[0xB0, 21, 64]);
-        assert_eq!(d.moves, vec![(1, Ctl::Solo, 1.0)]);
-        let d = decode(Map::Cc, 1, &mut h, &[0xB0, 18, 127]);
-        assert_eq!(d.moves, vec![(1, Ctl::Aux(3), AUX_MAX)]);
-        assert_eq!(decode(Map::Cc, 41, &mut h, &[0xB8, 7, 1]).moves.len(), 1, "CH 49: on the 128-channel console");
-        assert!(decode(Map::Cc, 121, &mut h, &[0xB8, 7, 1]).moves.is_empty(), "CH 128 + 1");
-        assert_eq!(decode(Map::Cc, 33, &mut h, &[0xBF, 7, 127]).moves, vec![(48, Ctl::Lvl, FADER_MAX)], "CH 48");
-        assert_eq!(decode(Map::Cc, 113, &mut h, &[0xBF, 7, 127]).moves, vec![(128, Ctl::Lvl, FADER_MAX)], "CH 128");
-        assert_eq!(decode(Map::Cc, 9, &mut h, &[0xBF, 7, 127]).moves, vec![(24, Ctl::Lvl, FADER_MAX)]);
-        assert_eq!(decode(Map::Cc, 1, &mut h, &[0xB0, 1, 1]).note, "not mapped");
+        let mut hui_state = Hui::default();
+        let decoded = decode(Map::Cc, 1, &mut hui_state, &[0xB2, 7, 127]);
+        assert_eq!(decoded.moves, vec![(3, Control::Level, FADER_MAXIMUM)]);
+        let decoded = decode(Map::Cc, 9, &mut hui_state, &[0xB0, 10, 0]);
+        assert_eq!(decoded.moves, vec![(9, Control::Pan, -1.0)]);
+        let decoded = decode(Map::Cc, 1, &mut hui_state, &[0xB0, 21, 64]);
+        assert_eq!(decoded.moves, vec![(1, Control::Solo, 1.0)]);
+        let decoded = decode(Map::Cc, 1, &mut hui_state, &[0xB0, 18, 127]);
+        assert_eq!(decoded.moves, vec![(1, Control::Auxiliary(3), AUXILIARY_MAXIMUM)]);
+        assert_eq!(decode(Map::Cc, 41, &mut hui_state, &[0xB8, 7, 1]).moves.len(), 1, "CH 49: on the 128-channel console");
+        assert!(decode(Map::Cc, 121, &mut hui_state, &[0xB8, 7, 1]).moves.is_empty(), "CH 128 + 1");
+        assert_eq!(decode(Map::Cc, 33, &mut hui_state, &[0xBF, 7, 127]).moves, vec![(48, Control::Level, FADER_MAXIMUM)], "CH 48");
+        assert_eq!(decode(Map::Cc, 113, &mut hui_state, &[0xBF, 7, 127]).moves, vec![(128, Control::Level, FADER_MAXIMUM)], "CH 128");
+        assert_eq!(decode(Map::Cc, 9, &mut hui_state, &[0xBF, 7, 127]).moves, vec![(24, Control::Level, FADER_MAXIMUM)]);
+        assert_eq!(decode(Map::Cc, 1, &mut hui_state, &[0xB0, 1, 1]).note, "not mapped");
     }
 
     #[test]
     fn cc_out_is_the_same_channel_and_value() {
-        assert_eq!(encode(Map::Cc, 1, 3, Ctl::Lvl, FADER_MAX, -10.0), vec![0xB2, 7, 127]);
-        assert_eq!(encode(Map::Cc, 1, 1, Ctl::On, 1.0, 0.0), vec![0xB0, 20, 127]);
-        assert_eq!(encode(Map::Cc, 1, 17, Ctl::On, 1.0, 0.0), Vec::<u8>::new(), "CH 17 is past the 16 MIDI channels of bank 1");
-        assert_eq!(encode(Map::Cc, 9, 24, Ctl::Pan, 0.0, 0.5), vec![0xBF, 10, 64]);
+        assert_eq!(encode(Map::Cc, 1, 3, Control::Level, FADER_MAXIMUM, -10.0), vec![0xB2, 7, 127]);
+        assert_eq!(encode(Map::Cc, 1, 1, Control::On, 1.0, 0.0), vec![0xB0, 20, 127]);
+        assert_eq!(encode(Map::Cc, 1, 17, Control::On, 1.0, 0.0), Vec::<u8>::new(), "CH 17 is past the 16 MIDI channels of bank 1");
+        assert_eq!(encode(Map::Cc, 9, 24, Control::Pan, 0.0, 0.5), vec![0xBF, 10, 64]);
         // A value through CC and back comes to where it was (to the step).
-        let mut h = Hui::default();
-        for k in CTLS {
-            let v = k.from_unit(0.5);
-            let b = encode(Map::Cc, 1, 2, k, v, 0.0);
-            let back = decode(Map::Cc, 1, &mut h, &b).moves[0].2;
-            assert!((back - v).abs() < 0.6, "{k:?} {v} {back}");
+        let mut hui_state = Hui::default();
+        for control in CONTROLS {
+            let value = control.from_unit(0.5);
+            let bytes = encode(Map::Cc, 1, 2, control, value, 0.0);
+            let back = decode(Map::Cc, 1, &mut hui_state, &bytes).moves[0].2;
+            assert!((back - value).abs() < 0.6, "{control:?} {value} {back}");
         }
     }
 
     #[test]
     fn hui_fader_both_ways() {
-        let mut h = Hui::default();
-        let b = encode(Map::Hui, 9, 11, Ctl::Lvl, -10.0, 0.0);
-        assert_eq!(b[..2], [0xB0, 2]);
-        assert!(decode(Map::Hui, 9, &mut h, &b[..3]).moves.is_empty());
-        let d = decode(Map::Hui, 9, &mut h, &b[3..]);
-        assert_eq!(d.moves, vec![(11, Ctl::Lvl, -10.0)]);
-        assert_eq!(encode(Map::Hui, 9, 17, Ctl::Lvl, -10.0, 0.0), Vec::<u8>::new(), "strip 9");
+        let mut hui_state = Hui::default();
+        let bytes = encode(Map::Hui, 9, 11, Control::Level, -10.0, 0.0);
+        assert_eq!(bytes[..2], [0xB0, 2]);
+        assert!(decode(Map::Hui, 9, &mut hui_state, &bytes[..3]).moves.is_empty());
+        let decoded = decode(Map::Hui, 9, &mut hui_state, &bytes[3..]);
+        assert_eq!(decoded.moves, vec![(11, Control::Level, -10.0)]);
+        assert_eq!(encode(Map::Hui, 9, 17, Control::Level, -10.0, 0.0), Vec::<u8>::new(), "strip 9");
     }
 
     #[test]
     fn hui_ping_pan_mute_solo() {
-        let mut h = Hui::default();
-        assert_eq!(decode(Map::Hui, 1, &mut h, &[0x90, 0, 0]).reply, vec![0x90, 0, 0x7F]);
-        assert_eq!(decode(Map::Hui, 1, &mut h, &[0xB0, 0x12, 0x46]).moves, vec![(3, Ctl::Pan, 0.0)]);
-        assert_eq!(decode(Map::Hui, 1, &mut h, &[0xB0, 0x12, 0x41]).moves, vec![(3, Ctl::Pan, -1.0)]);
-        decode(Map::Hui, 1, &mut h, &[0xB0, 0x0C, 4]);
-        assert_eq!(decode(Map::Hui, 1, &mut h, &[0xB0, 0x2C, 0x42]).moves, vec![(5, Ctl::On, 0.0)]);
-        assert_eq!(decode(Map::Hui, 1, &mut h, &[0xB0, 0x2C, 0x03]).moves, vec![(5, Ctl::Solo, 0.0)]);
-        assert_eq!(encode(Map::Hui, 1, 2, Ctl::Pan, 0.5, 0.0), vec![0xB0, 0x41, 0x50]);
-        assert_eq!(encode(Map::Hui, 1, 2, Ctl::Pan, 0.0, 0.5), vec![0xB0, 0x41, 0x10]);
-        assert_eq!(encode(Map::Hui, 1, 2, Ctl::On, 0.0, 1.0), press(1, 2));
-        assert_eq!(encode(Map::Hui, 1, 2, Ctl::Sens, 3.0, 0.0), Vec::<u8>::new());
+        let mut hui_state = Hui::default();
+        assert_eq!(decode(Map::Hui, 1, &mut hui_state, &[0x90, 0, 0]).reply, vec![0x90, 0, 0x7F]);
+        assert_eq!(decode(Map::Hui, 1, &mut hui_state, &[0xB0, 0x12, 0x46]).moves, vec![(3, Control::Pan, 0.0)]);
+        assert_eq!(decode(Map::Hui, 1, &mut hui_state, &[0xB0, 0x12, 0x41]).moves, vec![(3, Control::Pan, -1.0)]);
+        decode(Map::Hui, 1, &mut hui_state, &[0xB0, 0x0C, 4]);
+        assert_eq!(decode(Map::Hui, 1, &mut hui_state, &[0xB0, 0x2C, 0x42]).moves, vec![(5, Control::On, 0.0)]);
+        assert_eq!(decode(Map::Hui, 1, &mut hui_state, &[0xB0, 0x2C, 0x03]).moves, vec![(5, Control::Solo, 0.0)]);
+        assert_eq!(encode(Map::Hui, 1, 2, Control::Pan, 0.5, 0.0), vec![0xB0, 0x41, 0x50]);
+        assert_eq!(encode(Map::Hui, 1, 2, Control::Pan, 0.0, 0.5), vec![0xB0, 0x41, 0x10]);
+        assert_eq!(encode(Map::Hui, 1, 2, Control::On, 0.0, 1.0), press(1, 2));
+        assert_eq!(encode(Map::Hui, 1, 2, Control::Sensitivity, 3.0, 0.0), Vec::<u8>::new());
     }
 
     #[test]
     fn bodies_are_the_faders_api() {
-        assert_eq!(Ctl::Aux(2).body(4, -6.0), json!({"ch": 4, "aux": 2, "level_db": -6.0}));
-        assert_eq!(Ctl::On.body(4, 1.0), json!({"ch": 4, "on": true}));
-        let c = json!({"level_db": -3.0, "pan": 0.25, "sens_db": 2.0, "on": true, "solo": false, "filt": true, "comp": false, "aux": [{"level_db": -60.0}, {"level_db": -6.0}, {}, {}]});
-        assert_eq!(Ctl::Aux(2).read(&c), Some(-6.0));
-        assert_eq!(Ctl::On.read(&c), Some(1.0));
-        assert_eq!(Ctl::Solo.read(&c), Some(0.0));
+        assert_eq!(Control::Auxiliary(2).body(4, -6.0), json!({"ch": 4, "aux": 2, "level_db": -6.0}));
+        assert_eq!(Control::On.body(4, 1.0), json!({"ch": 4, "on": true}));
+        let channel_state = json!({"level_db": -3.0, "pan": 0.25, "sens_db": 2.0, "on": true, "solo": false, "filt": true, "comp": false, "aux": [{"level_db": -60.0}, {"level_db": -6.0}, {}, {}]});
+        assert_eq!(Control::Auxiliary(2).read(&channel_state), Some(-6.0));
+        assert_eq!(Control::On.read(&channel_state), Some(1.0));
+        assert_eq!(Control::Solo.read(&channel_state), Some(0.0));
     }
 }

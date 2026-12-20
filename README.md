@@ -174,44 +174,44 @@ Crate [`wbs-midi`](https://github.com/WardBeckSystems/M5202-MIDI.WBSps.ca/tree/m
 
 | Public item | What it does |
 |---|---|
-| `const KEEP_US: u64 = 5 * 60 * 1_000_000` (`analyzer`) | The longest time that a row is kept, in µs. |
-| `const ROWS_MAX: usize = 60_000` (`analyzer`) | The most rows kept. |
+| `const KEEP_MICROSECONDS: u64 = 5 * 60 * 1_000_000` (`analyzer`) | The longest time that a row is kept, in µs. |
+| `const ROWS_MAXIMUM: usize = 60_000` (`analyzer`) | The most rows kept. |
 | `const PAGE: usize = 400` (`analyzer`) | The most rows that one GET returns (the newest). |
 | `const KINDS: [&str; 7] = ["note", "cc", "pb", "pc", "sysex", "clock", "o …` (`analyzer`) | The filter keys of the face. |
-| `enum Dir` (`analyzer`) | The direction of a message. |
+| `enum Direction` (`analyzer`) | The direction of a message. |
 | `struct Row` (`analyzer`) | One message on a port, with the time in µs and what the XTM did with it. |
 | `struct Filter` (`analyzer`) | The face's filter: a port, a channel (0 = all), the kinds (empty = all). |
-| `fn now_us() -> u64` (`analyzer`) | Gives the time now in µs since 1970. |
-| `fn record(port: &str, dir: Dir, bytes: &[u8], did: impl Into<String>)` (`analyzer`) | Records one message on a port, and what the XTM did with it. |
+| `fn now_microseconds() -> u64` (`analyzer`) | Gives the time now in µs since 1970. |
+| `fn record(port: &str, dir: Direction, bytes: &[u8], did: impl Into<String>)` (`analyzer`) | Records one message on a port, and what the XTM did with it. |
 | `struct Decoded` (`analyzer`) | What one message is. |
 | `fn note_name(n: u8) -> String` (`analyzer`) | Gives the name of a note: 60 = C4 (middle C). |
 | `fn cc_name(cc: u8) -> &'static str` (`analyzer`) | Gives the name of a controller as the MIDI 1.0 specification names it. |
 | `fn surface_text(b: &[u8]) -> Option<String>` (`analyzer`) | Gives a HUI or MCU SysEx (F0 00 00 66 &lt;model> …) as words: the strip, LCD or time code text. |
 | `fn decode(b: &[u8]) -> Decoded` (`analyzer`) | Gives what one message is. |
 | `fn snapshot(since: u64) -> Value` (`analyzer`) | Gives the reply of GET /api/midi/analyzer: the rows after `since` that pass the filter, and the counts. |
-| `fn control(d: &Obj<String, Value>) -> Result<Value, String>` (`analyzer`) | Applies POST /api/midi/analyzer: clear, pause or filter. |
-| `struct Conf` | The settings of the MIDI layer. |
-| `fn apply(&self, d: &Obj<String, Value>) -> Result<Conf, String>` (`Conf`) | Gives these settings with a POST's settings on them. |
+| `fn control(d: &JsonObject<String, Value>) -> Result<Value, String>` (`analyzer`) | Applies POST /api/midi/analyzer: clear, pause or filter. |
+| `struct Configuration` | The settings of the MIDI layer. |
+| `fn apply(&self, d: &JsonObject<String, Value>) -> Result<Configuration, String>` (`Configuration`) | Gives these settings with a POST's settings on them. |
 | `const CHANNELS: usize = 128` (`map`) | The console's channels (Faders STRIPS: 1-24 the placement's, 25-128 the user's own; 128 since 2026-12-13: "Make the console 128 channels wide"). |
 | `const FADER_OFF: f64 = -80.0` (`map`) | The fader's bottom (off), in dB. |
-| `const FADER_MAX: f64 = 15.0` (`map`) | The fader's top, as gain in dB; unity (0 dB) is the −15 mark. |
-| `const AUX_OFF: f64 = -60.0` (`map`) | The bottom of an AUX send, in dB. |
-| `const AUX_MAX: f64 = 10.0` (`map`) | The top of an AUX send, in dB. |
-| `const SENS_MIN: f64 = -20.0` (`map`) | The bottom of SENS, in dB. |
-| `const SENS_MAX: f64 = 20.0` (`map`) | The top of SENS, in dB. |
-| `fn fader_pos(db: f64) -> f64` (`map`) | Gives the position of the cap for a level: 0 bottom … 1 top. |
-| `fn fader_db(pos: f64) -> f64` (`map`) | Gives the level for a position of the cap, to the half dB (the bottom is off). |
-| `enum Ctl` (`map`) | A control of a console channel that the maps reach. |
-| `const CTLS: [Ctl; 11] = [Ctl::Lvl, Ctl::Pan, Ctl::Sens, Ctl::Aux(1), Ctl::Aux(2 …` (`map`) | Each control, in CC order. |
-| `fn cc(self) -> u8` (`map`, `Ctl`) | Gives the WBS CC number of the control. |
-| `fn from_cc(cc: u8) -> Option<Ctl>` (`map`, `Ctl`) | Gives the control of a WBS CC number. |
-| `fn name(self) -> String` (`map`, `Ctl`) | Gives the name of the control as the console shows it. |
-| `fn switch(self) -> bool` (`map`, `Ctl`) | Tells if the control is a switch (in / out). |
-| `fn read(self, c: &Value) -> Option<f64>` (`map`, `Ctl`) | Gives its value in one channel of GET /api/faders (`channels[n]`). |
-| `fn body(self, ch: usize, v: f64) -> Value` (`map`, `Ctl`) | Gives the POST /api/faders body that sets it. |
-| `fn fmt(self, v: f64) -> String` (`map`, `Ctl`) | Gives a value as text (IN / OUT, a pan, dB). |
-| `fn to_unit(self, v: f64) -> f64` (`map`, `Ctl`) | Gives a value as 0 … 1 (for the fader: where the cap sits). |
-| `fn from_unit(self, u: f64) -> f64` (`map`, `Ctl`) | Gives the value of 0 … 1. |
+| `const FADER_MAXIMUM: f64 = 15.0` (`map`) | The fader's top, as gain in dB; unity (0 dB) is the −15 mark. |
+| `const AUXILIARY_OFF: f64 = -60.0` (`map`) | The bottom of an AUX send, in dB. |
+| `const AUXILIARY_MAXIMUM: f64 = 10.0` (`map`) | The top of an AUX send, in dB. |
+| `const SENSITIVITY_MINIMUM: f64 = -20.0` (`map`) | The bottom of SENS, in dB. |
+| `const SENSITIVITY_MAXIMUM: f64 = 20.0` (`map`) | The top of SENS, in dB. |
+| `fn fader_position(db: f64) -> f64` (`map`) | Gives the position of the cap for a level: 0 bottom … 1 top. |
+| `fn fader_decibels(pos: f64) -> f64` (`map`) | Gives the level for a position of the cap, to the half dB (the bottom is off). |
+| `enum Control` (`map`) | A control of a console channel that the maps reach. |
+| `const CONTROLS: [Control; 11] = [Control::Level, Control::Pan, Control::Sensitivity, Control::Auxiliary(1), Control::Auxiliary(2 …` (`map`) | Each control, in CC order. |
+| `fn cc(self) -> u8` (`map`, `Control`) | Gives the WBS CC number of the control. |
+| `fn from_cc(cc: u8) -> Option<Control>` (`map`, `Control`) | Gives the control of a WBS CC number. |
+| `fn name(self) -> String` (`map`, `Control`) | Gives the name of the control as the console shows it. |
+| `fn switch(self) -> bool` (`map`, `Control`) | Tells if the control is a switch (in / out). |
+| `fn read(self, c: &Value) -> Option<f64>` (`map`, `Control`) | Gives its value in one channel of GET /api/faders (`channels[n]`). |
+| `fn body(self, ch: usize, v: f64) -> Value` (`map`, `Control`) | Gives the POST /api/faders body that sets it. |
+| `fn fmt(self, v: f64) -> String` (`map`, `Control`) | Gives a value as text (IN / OUT, a pan, dB). |
+| `fn to_unit(self, v: f64) -> f64` (`map`, `Control`) | Gives a value as 0 … 1 (for the fader: where the cap sits). |
+| `fn from_unit(self, u: f64) -> f64` (`map`, `Control`) | Gives the value of 0 … 1. |
 | `enum Map` (`map`) | The map in use: WBS CC or Mackie HUI. |
 | `fn key(self) -> &'static str` (`map`, `Map`) | Gives the key of the map in the API ("cc", "hui"). |
 | `fn of(s: &str) -> Option<Map>` (`map`, `Map`) | Gives the map of a key, or None. |
@@ -220,7 +220,7 @@ Crate [`wbs-midi`](https://github.com/WardBeckSystems/M5202-MIDI.WBSps.ca/tree/m
 | `struct Decoded` (`map`) | What one message asks of the console: moves (CH, control, value), bytes to answer with, and what it was. |
 | `fn decode(map: Map, bank: usize, hui: &mut Hui, d: &[u8]) -> Decoded` (`map`) | Gives what the console does for one message in. |
 | `fn touch(z: u8, on: bool) -> Vec<u8>` (`map`) | Gives the bytes of a HUI fader touched or released. |
-| `fn encode(map: Map, bank: usize, ch: usize, k: Ctl, v: f64, prev: f64) -> Vec<u8>` (`map`) | Gives the bytes out for one console change (empty when the map has nothing for it). |
+| `fn encode(map: Map, bank: usize, ch: usize, k: Control, v: f64, prev: f64) -> Vec<u8>` (`map`) | Gives the bytes out for one console change (empty when the map has nothing for it). |
 | `fn table(map: Map, bank: usize) -> String` (`map`) | Gives the map as words. |
 | `fn plug()` | Plugs MIDI into the host, with its parameters. |
 | `const OWN: &str = "WBS XTM MIDI"` (`ports`) | The Tap's own client and port name. |
@@ -241,12 +241,12 @@ Crate [`wbs-midi`](https://github.com/WardBeckSystems/M5202-MIDI.WBSps.ca/tree/m
 | `const SYSEX: &str = "SysEx"` (`wire`) | The leaf under `Dev<n>` that carries a SysEx message. |
 | `fn input_message(raw: &[u8]) -> Option<(String, String)>` (`wire`) | Gives the path and payload of one message read from a port. |
 | `fn output_message(topic: &str, payload: &str) -> Option<(usize, Vec<u8>)>` (`wire`) | Gives (port index, raw bytes) for `…Output/Dev1/Channel1/Note/60` and a payload, or `None` for a topic that names no message that this can send. |
-| `fn sysex_hex(bytes: &[u8]) -> String` (`wire`) | Gives bytes as `F0 00 66 F7`: upper-case hex, one space between bytes. |
+| `fn sysex_hexadecimal(bytes: &[u8]) -> String` (`wire`) | Gives bytes as `F0 00 66 F7`: upper-case hex, one space between bytes. |
 | `fn parse_sysex(text: &str) -> Option<Vec<u8>>` (`wire`) | Reads a SysEx payload as hex (spaces optional, any case). |
 | `fn split(bytes: &[u8]) -> Vec<Vec<u8>>` (`wire`) | Splits a byte stream into whole messages: SysEx to its F7, a status with its data bytes (running status kept), real-time bytes alone where they fall. |
 | `fn start()` | Starts the worker thread: the lists on their curves, the inputs attached on a change, the console read for changes. |
 | `fn status() -> Value` | Gives the reply of GET /api/midi. |
-| `fn control(d: &Obj<String, Value>) -> Result<Value, String>` | Applies POST /api/midi: a send by hand, or the settings (checked first, saved when changed). |
+| `fn control(d: &JsonObject<String, Value>) -> Result<Value, String>` | Applies POST /api/midi: a send by hand, or the settings (checked first, saved when changed). |
 | `fn analyzer_status(query: &str) -> Value` | Gives the reply of GET /api/midi/analyzer (?since=&lt;µs>: the rows after that time; without it, only the stats). |
 | `fn devices() -> Vec<wbs_plugin::Device>` | Gives the plugin's devices: the layer and its analyzer. |
 
@@ -279,15 +279,15 @@ The example [rust/examples/use_it.rs](rust/examples/use_it.rs):
 //! Uses the MIDI map without a port: a fader message becomes a move of the console, and a move becomes a message.
 //! Run it with `cargo run -p wbs-midi --example use_it`.
 
-use wbs_midi::map::{decode, encode, Ctl, Hui, Map};
+use wbs_midi::map::{decode, encode, Control, Hui, Map};
 
 fn main() {
     // CC 7 on MIDI channel 3, with BANK at CH 1: the fader of CH 3 goes to the top.
     let heard = decode(Map::Cc, 1, &mut Hui::default(), &[0xB2, 7, 127]);
-    assert_eq!(heard.moves, [(3, Ctl::Lvl, 15.0)]);
+    assert_eq!(heard.moves, [(3, Control::Level, 15.0)]);
 
     // CH 3 goes on at the console: CC 20 on MIDI channel 3 goes out.
-    let sent = encode(Map::Cc, 1, 3, Ctl::On, 1.0, 0.0);
+    let sent = encode(Map::Cc, 1, 3, Control::On, 1.0, 0.0);
     assert_eq!(sent, [0xB2, 20, 127]);
     println!("heard {:?}, sent {sent:02X?}", heard.moves);
 }
@@ -358,7 +358,7 @@ The face: 16 channel lamps (click one: that channel alone), PORT, filter keys NO
 | `web/midi.css` | their faces, in the theme's tokens |
 | `rust/build.rs` | writes the endpoint catalogue that `wbs_plugin::endpoints!()` reads |
 | `rust/src/lib.rs` | the shared state, the log and the API (`status`, `control`, the send by hand, `analyzer_status`, `devices`) |
-| `rust/src/conf.rs` | the settings (`Conf`), their checks and `midi.json` |
+| `rust/src/configuration.rs` | the settings (`Configuration`), their checks and `midi.json` |
 | `rust/src/layer.rs` | the conversions: MIDI in moves the console, a console change goes out, the echo guard, the HUI touch |
 | `rust/src/worker.rs` | the worker thread: the scans on their curves, the Tap's own pair, the inputs and output attached |
 | `rust/src/map.rs` | WBS CC and Mackie HUI, both ways |

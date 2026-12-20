@@ -1,6 +1,6 @@
 // Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
-//! The plugin of MIDI: it plugs in /api/midi and /api/midi/analyzer, declares its parameters (IS-07, IS-12, ST 2138,
-//! the API card) and starts its worker.
+//! The plugin of MIDI (Musical Instrument Digital Interface): it plugs in /api/midi and /api/midi/analyzer, declares its parameters (IS-07, IS-12, ST 2138,
+//! the API (Application Programming Interface) card) and starts its worker.
 //!
 //! Why a separate file: the connection to the Tap host is one job, apart from the layer. Used by the Tap host
 //! (plug, through lib.rs) and by the test below.
@@ -37,8 +37,8 @@ impl Plugin for Midi {
     /// Answers POST /api/midi and /api/midi/analyzer. Why: the faces and the parameters set them.
     fn post(&self, path: &str, body: &str) -> Option<RouteResult> {
         match path {
-            "/api/midi" => Some(loads_obj(body).and_then(|d| crate::control(&d)).map(|v| json_reply(&v))),
-            "/api/midi/analyzer" => Some(loads_obj(body).and_then(|d| crate::analyzer::control(&d)).map(|v| json_reply(&v))),
+            "/api/midi" => Some(loads_obj(body).and_then(|request| crate::control(&request)).map(|reply| json_reply(&reply))),
+            "/api/midi/analyzer" => Some(loads_obj(body).and_then(|request| crate::analyzer::control(&request)).map(|reply| json_reply(&reply))),
             _ => None,
         }
     }
@@ -55,17 +55,17 @@ pub fn plug() {
 /// Why: IS-07, IS-12, ST 2138 and the API card read and set them.
 pub fn params() -> Vec<wbs_plugin::params::Param> {
     use wbs_plugin::params::Param;
-    const M: &str = "midi";
-    const A: &str = "/api/midi";
-    const Z: &str = "/api/midi/analyzer";
+    const PLUGIN: &str = "midi";
+    const LAYER_PATH: &str = "/api/midi";
+    const ANALYZER_PATH: &str = "/api/midi/analyzer";
     vec![
-        Param::boolean(M, "midi/on", "MIDI · ON").read(A, "/on").write(A, r#"{"on": $v}"#),
-        Param::options(M, "midi/map", "MIDI · MAP", &["cc", "hui"]).read(A, "/map").write(A, r#"{"map": $v}"#),
-        Param::number(M, "midi/bank", "MIDI · BANK", 1.0, (crate::map::CHANNELS - 7) as f64, "CH", 8.0).read(A, "/bank").write(A, r#"{"bank": $v}"#),
-        Param::text(M, "midi/in", "MIDI · INPUT").read(A, "/in").write(A, r#"{"in": $v}"#),
-        Param::text(M, "midi/out", "MIDI · OUTPUT").read(A, "/out").write(A, r#"{"out": $v}"#),
-        Param::boolean(M, "midi/analyzer/pause", "MIDI ANALYZER · PAUSE").read(Z, "/paused").write(Z, r#"{"pause": $v}"#),
-        Param::action(M, "midi/analyzer/clear", "MIDI ANALYZER · CLEAR").write(Z, r#"{"clear": true}"#),
+        Param::boolean(PLUGIN, "midi/on", "MIDI · ON").read(LAYER_PATH, "/on").write(LAYER_PATH, r#"{"on": $v}"#),
+        Param::options(PLUGIN, "midi/map", "MIDI · MAP", &["cc", "hui"]).read(LAYER_PATH, "/map").write(LAYER_PATH, r#"{"map": $v}"#),
+        Param::number(PLUGIN, "midi/bank", "MIDI · BANK", 1.0, (crate::map::CHANNELS - 7) as f64, "CH", 8.0).read(LAYER_PATH, "/bank").write(LAYER_PATH, r#"{"bank": $v}"#),
+        Param::text(PLUGIN, "midi/in", "MIDI · INPUT").read(LAYER_PATH, "/in").write(LAYER_PATH, r#"{"in": $v}"#),
+        Param::text(PLUGIN, "midi/out", "MIDI · OUTPUT").read(LAYER_PATH, "/out").write(LAYER_PATH, r#"{"out": $v}"#),
+        Param::boolean(PLUGIN, "midi/analyzer/pause", "MIDI ANALYZER · PAUSE").read(ANALYZER_PATH, "/paused").write(ANALYZER_PATH, r#"{"pause": $v}"#),
+        Param::action(PLUGIN, "midi/analyzer/clear", "MIDI ANALYZER · CLEAR").write(ANALYZER_PATH, r#"{"clear": true}"#),
     ]
 }
 
@@ -74,30 +74,30 @@ mod tests {
     #[test]
     /// Each parameter reads a value, and its body parses.
     fn every_parameter_reads_a_value_and_its_body_parses() {
-        let st = crate::status();
-        let an = crate::analyzer::snapshot(u64::MAX);
-        for p in super::params() {
-            if let Some((path, ptr)) = &p.get {
-                let v = if path == "/api/midi" { &st } else { &an };
-                assert!(v.pointer(ptr).is_some(), "{} reads nothing at {ptr}", p.path);
+        let status = crate::status();
+        let analyzer_reply = crate::analyzer::snapshot(u64::MAX);
+        for parameter in super::params() {
+            if let Some((path, pointer)) = &parameter.get {
+                let reply = if path == "/api/midi" { &status } else { &analyzer_reply };
+                assert!(reply.pointer(pointer).is_some(), "{} reads nothing at {pointer}", parameter.path);
             }
-            let probe = match &p.kind {
+            let probe = match &parameter.kind {
                 wbs_plugin::params::Kind::Text | wbs_plugin::params::Kind::Enum(_) => serde_json::json!("cc"),
                 wbs_plugin::params::Kind::Bool => serde_json::json!(true),
                 _ => serde_json::json!(1),
             };
-            p.body(&probe).unwrap_or_else(|e| panic!("{e}"));
+            parameter.body(&probe).unwrap_or_else(|body_error| panic!("{body_error}"));
         }
     }
 
     #[test]
-    /// The BANK range ends where Conf::apply ends it (CHANNELS - 7 = 121).
+    /// The BANK range ends where Configuration::apply ends it (CHANNELS - 7 = 121).
     ///
     /// Why: the face and POST /api/midi set banks up to 121; a smaller declared range shows them out of range.
-    fn bank_range_ends_where_conf_ends_it() {
-        let p = super::params().into_iter().find(|p| p.path == "midi/bank").expect("midi/bank");
-        let wbs_plugin::params::Kind::Number { min, max, step, .. } = p.kind else { panic!("midi/bank is not a number") };
+    fn bank_range_ends_where_configuration_ends_it() {
+        let parameter = super::params().into_iter().find(|parameter| parameter.path == "midi/bank").expect("midi/bank");
+        let wbs_plugin::params::Kind::Number { min, max, step, .. } = parameter.kind else { panic!("midi/bank is not a number") };
         assert_eq!((min, max, step), (1.0, (crate::map::CHANNELS - 7) as f64, 8.0));
-        assert!(p.body(&serde_json::json!(121)).is_ok(), "bank 121 must be accepted");
+        assert!(parameter.body(&serde_json::json!(121)).is_ok(), "bank 121 must be accepted");
     }
 }

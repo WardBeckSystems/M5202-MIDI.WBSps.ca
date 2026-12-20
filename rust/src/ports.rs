@@ -5,9 +5,10 @@
 //! `SRC/src/scan.rs`; Anthony Kuzub, APK.audio, MIT):
 //!
 //! - "Nothing plugged in" is not "no MIDI here". An empty list is a keyboard still in its case, asked again on a
-//!   short curve (250 ms doubling to 5 s); no MIDI subsystem at all (no ALSA sequencer, a container without
-//!   /dev/snd) will not fix itself and is asked on a long one (2 s doubling to 60 s). A set that is there is
-//!   watched every 5 s.
+//!   short curve (250 milliseconds doubling to 5 seconds); no MIDI (Musical Instrument Digital Interface) subsystem at all
+//!   (no ALSA (Advanced Linux Sound Architecture) sequencer, a container without
+//!   /dev/snd) will not fix itself and is asked on a long one (2 seconds doubling to 60 seconds). A set that is there is
+//!   watched every 5 seconds.
 //! - Do not discover yourself. On ALSA every connection is a sequencer client with a port of its own, and the next
 //!   list shows it beside the hardware; attaching to it opens another, and the set grows on every pass. Every client
 //!   the Tap opens is named "WBS XTM MIDI…", and that prefix is left out.
@@ -38,26 +39,26 @@ pub struct Ports {
 
 /// Gives the input ports, or why the input side could not be asked. Why: the worker scans with it.
 pub fn scan_inputs() -> Result<Vec<String>, String> {
-    let m = MidiInput::new(&format!("{OWN} list")).map_err(|e| e.to_string())?;
-    Ok(m.ports().iter().filter_map(|p| m.port_name(p).ok()).filter(|n| !is_own_port(n)).collect())
+    let midi_client = MidiInput::new(&format!("{OWN} list")).map_err(|midi_error| midi_error.to_string())?;
+    Ok(midi_client.ports().iter().filter_map(|port| midi_client.port_name(port).ok()).filter(|port_name| !is_own_port(port_name)).collect())
 }
 
 /// Gives the output ports, or why the output side could not be asked. Why: the worker scans with it.
 pub fn scan_outputs() -> Result<Vec<String>, String> {
-    let m = MidiOutput::new(&format!("{OWN} list")).map_err(|e| e.to_string())?;
-    Ok(m.ports().iter().filter_map(|p| m.port_name(p).ok()).filter(|n| !is_own_port(n)).collect())
+    let midi_client = MidiOutput::new(&format!("{OWN} list")).map_err(|midi_error| midi_error.to_string())?;
+    Ok(midi_client.ports().iter().filter_map(|port| midi_client.port_name(port).ok()).filter(|port_name| !is_own_port(port_name)).collect())
 }
 
-/// Gives one sentence about a scan that says which of the two facts was measured (APK scan::describe).
+/// Gives one sentence about a scan that says which of the two facts was measured (APK (APK.audio) scan::describe).
 ///
 /// Why: the face shows it as the scan line.
 pub fn describe(inputs: &Result<Vec<String>, String>, outputs: &Result<Vec<String>, String>) -> String {
     match (inputs, outputs) {
-        (Ok(i), Ok(o)) => format!("{} in, {} out", i.len(), o.len()),
-        (Err(i), Err(o)) if i == o => format!("there is no MIDI subsystem on this machine: {i}"),
-        (Err(i), Err(o)) => format!("there is no MIDI subsystem on this machine: input {i}, output {o}"),
-        (Err(i), Ok(o)) => format!("no MIDI input subsystem ({i}); {} out", o.len()),
-        (Ok(i), Err(o)) => format!("{} in; no MIDI output subsystem ({o})", i.len()),
+        (Ok(input_result), Ok(output_result)) => format!("{} in, {} out", input_result.len(), output_result.len()),
+        (Err(input_result), Err(output_result)) if input_result == output_result => format!("there is no MIDI subsystem on this machine: {input_result}"),
+        (Err(input_result), Err(output_result)) => format!("there is no MIDI subsystem on this machine: input {input_result}, output {output_result}"),
+        (Err(input_result), Ok(output_result)) => format!("no MIDI input subsystem ({input_result}); {} out", output_result.len()),
+        (Ok(input_result), Err(output_result)) => format!("{} in; no MIDI output subsystem ({output_result})", input_result.len()),
     }
 }
 
@@ -102,8 +103,8 @@ pub enum Found {
 /// The two retry curves.
 impl Pace {
     /// Gives the wait before the next scan, after a scan that found `f`. Why: the worker sleeps for it.
-    pub fn after(&mut self, f: Found) -> Duration {
-        let (floor, ceil) = match f {
+    pub fn after(&mut self, found: Found) -> Duration {
+        let (floor, ceiling) = match found {
             Found::Ports => {
                 self.next = TRANSIENT_FLOOR;
                 return TRANSIENT_CEILING;
@@ -111,8 +112,8 @@ impl Pace {
             Found::Empty => (TRANSIENT_FLOOR, TRANSIENT_CEILING),
             Found::Absent => (REFUSAL_FLOOR, REFUSAL_CEILING),
         };
-        let now = self.next.clamp(floor, ceil);
-        self.next = (now * 2).min(ceil);
+        let now = self.next.clamp(floor, ceiling);
+        self.next = (now * 2).min(ceiling);
         now
     }
 }
@@ -147,13 +148,13 @@ mod tests {
 
     #[test]
     fn the_two_curves() {
-        let mut p = Pace::default();
-        let empty: Vec<u128> = (0..7).map(|_| p.after(Found::Empty).as_millis()).collect();
+        let mut pace = Pace::default();
+        let empty: Vec<u128> = (0..7).map(|_| pace.after(Found::Empty).as_millis()).collect();
         assert_eq!(empty, [250, 500, 1000, 2000, 4000, 5000, 5000]);
-        assert_eq!(p.after(Found::Ports), TRANSIENT_CEILING);
-        assert_eq!(p.after(Found::Empty).as_millis(), 250, "a set that was there resets the curve");
-        let mut p = Pace::default();
-        let absent: Vec<u64> = (0..7).map(|_| p.after(Found::Absent).as_secs()).collect();
+        assert_eq!(pace.after(Found::Ports), TRANSIENT_CEILING);
+        assert_eq!(pace.after(Found::Empty).as_millis(), 250, "a set that was there resets the curve");
+        let mut pace = Pace::default();
+        let absent: Vec<u64> = (0..7).map(|_| pace.after(Found::Absent).as_secs()).collect();
         assert_eq!(absent, [2, 4, 8, 16, 32, 60, 60]);
     }
 }
