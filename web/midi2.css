@@ -1,0 +1,6 @@
+/* Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
+.midi2-browser, .midi2-tree, .midi2-generator, .midi2-analyzer { color: var(--wbs-ink, #e6eaee); }
+.midi2-card { display: flex; flex-direction: column; gap: 6px; flex: 1 1 auto; min-height: 0; overflow: auto; font-size: 0.7rem; padding: 0 10px; box-sizing: border-box; }
+.midi2-field { display: flex; flex-direction: column; gap: 2px; }
+.midi2-row { display: grid; grid-template-columns: 6em 1fr 1fr 1fr; gap: 6px; width: 100%; text-align: left; background: none; border: 0; color: inherit; font: inherit; }
+.midi2-card pre { white-space: pre-wrap; word-break: break-all; margin: 0; }
