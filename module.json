@@ -8,9 +8,19 @@
       "view": "discovery",
       "archive": null,
       "from": null,
-      "core": { "repo": "WardBeckSystems/M5202-MIDI.WBSps.ca", "path": "rust/src", "crate": "wbs-midi" },
-      "engine": { "plugin": "midi", "device": "midi" },
-      "io": { "in": "data", "out": "data" },
+      "core": {
+        "repo": "WardBeckSystems/M5202-MIDI.WBSps.ca",
+        "path": "rust/src",
+        "crate": "wbs-midi"
+      },
+      "engine": {
+        "plugin": "midi",
+        "device": "midi"
+      },
+      "io": {
+        "in": "data",
+        "out": "data"
+      },
       "guide": [
         "PUSH ON until the key lights.",
         "PICK your controller at INPUT.",
@@ -27,15 +37,108 @@
       "view": "discovery",
       "archive": null,
       "from": null,
-      "core": { "repo": "WardBeckSystems/M5202-MIDI.WBSps.ca", "path": "rust/src", "crate": "wbs-midi" },
-      "engine": { "plugin": "midi", "device": "analyzer" },
-      "io": { "in": "data", "out": "none" },
+      "core": {
+        "repo": "WardBeckSystems/M5202-MIDI.WBSps.ca",
+        "path": "rust/src",
+        "crate": "wbs-midi"
+      },
+      "engine": {
+        "plugin": "midi",
+        "device": "analyzer"
+      },
+      "io": {
+        "in": "data",
+        "out": "none"
+      },
       "guide": [
         "PICK a port at PORT.",
         "PUSH a channel lamp for that channel alone.",
         "PUSH NOTE to hide or show notes.",
         "PUSH PAUSE to stop the list.",
         "WATCH each message and what it moved."
+      ]
+    },
+    {
+      "model": "M5202",
+      "name": "MIDI 2.0 Browser",
+      "foot": "BROWSER",
+      "does": "EVERY MIDI 2.0 DEVICE, OWN AND HEARD",
+      "view": "discovery",
+      "archive": null,
+      "from": null,
+      "core": {
+        "repo": "WardBeckSystems/M5202-MIDI.WBSps.ca",
+        "path": "rust/src",
+        "crate": "wbs-midi"
+      },
+      "engine": {
+        "plugin": "midi",
+        "device": "midi"
+      },
+      "io": {
+        "in": "data",
+        "out": "data"
+      },
+      "guide": [
+        "PUSH DISCOVER to ask who is there.",
+        "TYPE in FIND to shorten the list.",
+        "PUSH CONTROL to follow identical modules.",
+        "WATCH the list fill."
+      ]
+    },
+    {
+      "model": "M5202",
+      "name": "MIDI 2.0 Tree",
+      "foot": "TREE",
+      "does": "MIDI 2.0 DEVICES BY BUCKET AND MODULE",
+      "view": "discovery",
+      "archive": null,
+      "from": null,
+      "core": {
+        "repo": "WardBeckSystems/M5202-MIDI.WBSps.ca",
+        "path": "rust/src",
+        "crate": "wbs-midi"
+      },
+      "engine": {
+        "plugin": "midi",
+        "device": "midi"
+      },
+      "io": {
+        "in": "data",
+        "out": "data"
+      },
+      "guide": [
+        "PICK a bucket to open it.",
+        "PICK a module to choose it.",
+        "WATCH its number go to the GENERATOR."
+      ]
+    },
+    {
+      "model": "M5202",
+      "name": "MIDI 2.0 Generator",
+      "foot": "GENERATOR",
+      "does": "SEND A MIDI 2.0 MESSAGE",
+      "view": "discovery",
+      "archive": null,
+      "from": null,
+      "core": {
+        "repo": "WardBeckSystems/M5202-MIDI.WBSps.ca",
+        "path": "rust/src",
+        "crate": "wbs-midi"
+      },
+      "engine": {
+        "plugin": "midi",
+        "device": "midi"
+      },
+      "io": {
+        "in": "data",
+        "out": "data"
+      },
+      "guide": [
+        "TYPE a device number at TO.",
+        "PUSH DISCOVERY, PROFILES or GET STATE.",
+        "PUSH SEND to send the message.",
+        "WATCH the ANALYZER."
       ]
     }
   ]
