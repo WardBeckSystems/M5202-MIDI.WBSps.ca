@@ -45,14 +45,14 @@ export class Midi2View {
     const module = (name: string, does: string, body: string) =>
       `<section class="dv-m498 midi2-${name}" data-rack-group="MIDI 2.0" data-rack-units="4" style="--rack-units:4" aria-label="MIDI 2.0 ${does}">${top}<div class="wbs-mod-does">${does}</div><div class="midi2-card">${body}</div><i class="dv-screw dv-screw-bottom"></i></section>`;
     this.element.innerHTML =
-      module('browser', 'BROWSER', `<div><button type="button" class="dv-key" data-midi2="discover">DISCOVER</button> <button type="button" class="dv-key" data-midi2="control" aria-pressed="false">CONTROL</button></div>
+      module('browser', 'BROWSER', `<div><button type="button" class="wbs-key dv-key" data-midi2="discover">DISCOVER</button> <button type="button" class="wbs-key dv-key" data-midi2="control" aria-pressed="false">CONTROL</button></div>
         <label class="midi2-field">FIND<input data-midi2-find spellcheck="false" autocomplete="off"></label><div data-midi2-count></div><div data-midi2-list></div>`)
       + module('tree', 'TREE', '<div data-midi2-tree></div>')
       + module('generator', 'GENERATOR', `<label class="midi2-field">TO<input data-midi2-to placeholder="a device in the BROWSER, or empty: all" spellcheck="false"></label>
-        <div><button type="button" class="dv-key" data-midi2="inquiry">DISCOVERY</button> <button type="button" class="dv-key" data-midi2="profiles">PROFILES</button> <button type="button" class="dv-key" data-midi2="state">GET STATE</button></div>
+        <div><button type="button" class="wbs-key dv-key" data-midi2="inquiry">DISCOVERY</button> <button type="button" class="wbs-key dv-key" data-midi2="profiles">PROFILES</button> <button type="button" class="wbs-key dv-key" data-midi2="state">GET STATE</button></div>
         <label class="midi2-field">MESSAGE<textarea data-midi2-bytes rows="4" spellcheck="false"></textarea></label>
-        <div><button type="button" class="dv-key" data-midi2="send">SEND</button></div><div data-midi2-sent></div>`)
-      + module('analyzer', 'ANALYZER', '<div><button type="button" class="dv-key" data-midi2="clear">CLEAR</button></div><pre data-midi2-log></pre>');
+        <div><button type="button" class="wbs-key dv-key" data-midi2="send">SEND</button></div><div data-midi2-sent></div>`)
+      + module('analyzer', 'ANALYZER', '<div><button type="button" class="wbs-key dv-key" data-midi2="clear">CLEAR</button></div><pre data-midi2-log></pre>');
     this.element.addEventListener('click', (clickEvent) => this.click(clickEvent.target as HTMLElement));
     new ShownTimer(2000, () => this.poll()).watch(this.find('.midi2-browser'));
     new ShownTimer(500, () => this.pollLog()).watch(this.find('.midi2-analyzer'));

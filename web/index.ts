@@ -74,7 +74,7 @@ export class MidiView {
         <div class="dv-m498-top"><span>WBS</span><i class="dv-screw"></i><span>${MODEL}</span></div><div class="wbs-mod-does">MIDI</div>
         <div class="midi-card">
           <div class="drawer-section-sub">MIDI IN → CONSOLE → MIDI OUT</div>
-          <div class="midi-keys"><button type="button" class="dv-key" data-midi="on" aria-pressed="false" title="The MIDI layer in the TAP, and its own ports WBS XTM MIDI">ON</button>
+          <div class="midi-keys"><button type="button" class="wbs-key dv-key" data-midi="on" aria-pressed="false" title="The MIDI layer in the TAP, and its own ports WBS XTM MIDI">ON</button>
             <span class="midi-state" data-midi-state></span></div>
           ${selectRow('midiIn', 'Input')}${selectRow('midiOut', 'Output')}
           <div class="drawer-row"><label for="midiMap">Map</label><select id="midiMap" class="ctrl-select">
@@ -89,9 +89,9 @@ export class MidiView {
         <div class="dv-m498-top"><span>WBS</span><i class="dv-screw"></i><span>${MODEL}</span></div><div class="wbs-mod-does">ANALYZER</div>
         <div class="midi-lamps">${Array.from({ length: 16 }, (_, lampIndex) => `<button type="button" class="midi-lamp" data-midi-ch="${lampIndex + 1}" title="Channel ${lampIndex + 1}: click for it alone"><i class="ir-led ir-led-green"></i><span>${lampIndex + 1}</span></button>`).join('')}</div>
         <div class="drawer-row"><label for="midiAnPort">Port</label><select id="midiAnPort" class="ctrl-select"></select></div>
-        <div class="midi-keys">${KINDS.map(([kindKey, label]) => `<button type="button" class="dv-key dv-on" data-midi-kind="${kindKey}" aria-pressed="true">${label}</button>`).join('')}</div>
-        <div class="midi-keys"><button type="button" class="dv-key" data-midi-an="pause" aria-pressed="false">PAUSE</button>
-          <button type="button" class="dv-key" data-midi-an="clear">CLEAR</button><span class="midi-state" data-midi-port></span></div>
+        <div class="midi-keys">${KINDS.map(([kindKey, label]) => `<button type="button" class="wbs-key dv-key dv-on" data-midi-kind="${kindKey}" aria-pressed="true">${label}</button>`).join('')}</div>
+        <div class="midi-keys"><button type="button" class="wbs-key dv-key" data-midi-an="pause" aria-pressed="false">PAUSE</button>
+          <button type="button" class="wbs-key dv-key" data-midi-an="clear">CLEAR</button><span class="midi-state" data-midi-port></span></div>
         <div class="midi-stuck" data-midi-stuck></div>
         <div class="snmp-tree midi-strip" data-midi-strip></div>
         <i class="dv-screw dv-screw-bottom"></i>
@@ -226,6 +226,7 @@ export class MidiView {
     if (this.online === false || !midi) {
       state.textContent = this.online === false ? 'NO TAP' : '';
       on.classList.remove('dv-on');
+      on.setAttribute('aria-pressed', 'false');
       return;
     }
     on.classList.toggle('dv-on', midi.on);
