@@ -8,7 +8,7 @@ From the XTM ([XTM.WBSps.ca](https://github.com/WardBeckSystems/XTM.WBSps.ca)):
 node tools/module-test.mjs MIDI.WBSps.ca
 ```
 
-It runs [test/module-test.json](test/module-test.json): links, `cargo test -p wbs-midi`, the XTM headless (the MIDI and MIDI ANALYZER modules in CONTROL ▸ MIDI), and `GET /api/midi` and `GET /api/midi/analyzer` when the Tap answers.
+It runs [test/module-test.json](test/module-test.json): links, `cargo test -p wbs-midi`, the XTM headless (the MIDI and MIDI ANALYZER modules in LOGIC ▸ MIDI), and `GET /api/midi` and `GET /api/midi/analyzer` when the Tap answers.
 
 `cargo test -p wbs-midi` covers:
 
@@ -29,11 +29,13 @@ What `aconnect -l` shows (Linux):
 
 ## By hand
 
-1. CONTROL ▸ MIDI. Both modules show M5202 at the top right. **ON**: the state reads `PORTS WBS XTM MIDI`. `aconnect -l` (Linux) lists `WBS XTM MIDI`; a DAW lists it as an input and an output.
+1. LOGIC ▸ MIDI. Both modules show M5202 at the top right. **ON**: the state reads `PORTS WBS XTM MIDI`. `aconnect -l` (Linux) lists `WBS XTM MIDI`; a DAW lists it as an input and an output.
 2. Plug a keyboard or controller in: within 5 s it is in INPUT's list and in the analyzer's PORT list, and its channel lamps light as it plays.
 3. MAP WBS CC, BANK CH 1-16: send CC 7 on MIDI channel 3. FADERS CH 3 moves; the analyzer row says `→ CH 3 FADER …`.
 4. Move FADERS CH 3 by hand: CC 7 on MIDI channel 3 goes out on `WBS XTM MIDI` (and OUTPUT), an `OUT` row each; nothing comes back in as a move (`echo suppressed` if a loop sends it back).
 5. MAP Mackie HUI with a DAW's HUI surface on `WBS XTM MIDI`: the ping is answered, the DAW's faders move CH 1-8 and the console's go back. Its strip names show as SysEx rows (`HUI strip 1 "…"`).
 6. ANALYZER: NOTE off hides notes; PAUSE stops new rows; CLEAR empties it; hold a note with its off lost: `STUCK: CH 1 C4`.
+
+The MIDI 2.0 faces (LOGIC ▸ MIDI 2.0) have no test. Their engine is not in this repository yet.
 
 Last test by hand: not recorded.

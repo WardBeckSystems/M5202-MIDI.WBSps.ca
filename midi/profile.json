@@ -14,7 +14,10 @@
   ],
   "names": [
     "MIDI",
-    "MIDI Analyzer"
+    "MIDI Analyzer",
+    "MIDI 2.0 Browser",
+    "MIDI 2.0 Tree",
+    "MIDI 2.0 Generator"
   ],
   "devices": [
     {
