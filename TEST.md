@@ -43,3 +43,11 @@ What `aconnect -l` shows (Linux):
 The MIDI 2.0 faces (LOGIC ▸ MIDI 2.0) have no test. Their engine is not in this repository yet.
 
 Last test by hand: not recorded.
+
+## Test this repository alone
+
+A clone of this repository is enough: the shared crates come from git. On Linux, first install `libasound2-dev libudev-dev pkg-config`.
+
+```sh
+cargo test --locked --manifest-path rust/Cargo.toml
+```
