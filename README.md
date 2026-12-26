@@ -5,6 +5,7 @@
 |---|---|---|---|---|
 | **M5202 MIDI** | MIDI MOVES THE CONSOLE, BOTH WAYS | [#discovery-10](https://xtm.wbsps.ca/#discovery-10) | new module | [wbs-midi](https://github.com/WardBeckSystems/M5202-MIDI.WBSps.ca/tree/main/rust/src) |
 | **M5202 MIDI Analyzer** | EVERY MIDI MESSAGE, DECODED | [#discovery-10](https://xtm.wbsps.ca/#discovery-10) | new module | [wbs-midi](https://github.com/WardBeckSystems/M5202-MIDI.WBSps.ca/tree/main/rust/src) |
+| **M5202 Console 1** | A CONSOLE 1 SURFACE ON THE CONSOLE | [#discovery](https://xtm.wbsps.ca/#discovery) | new module | [wbs-console1](https://github.com/WardBeckSystems/Ward-Beck-Audio-Tap/tree/main/apps/console1/src) |
 | **M5202 MIDI 2.0 Browser** | EVERY MIDI 2.0 DEVICE, OWN AND HEARD | [#discovery](https://xtm.wbsps.ca/#discovery) | new module | [wbs-midi](https://github.com/WardBeckSystems/M5202-MIDI.WBSps.ca/tree/main/rust/src) |
 | **M5202 MIDI 2.0 Tree** | MIDI 2.0 DEVICES BY BUCKET AND MODULE | [#discovery](https://xtm.wbsps.ca/#discovery) | new module | [wbs-midi](https://github.com/WardBeckSystems/M5202-MIDI.WBSps.ca/tree/main/rust/src) |
 | **M5202 MIDI 2.0 Generator** | SEND A MIDI 2.0 MESSAGE | [#discovery](https://xtm.wbsps.ca/#discovery) | new module | [wbs-midi](https://github.com/WardBeckSystems/M5202-MIDI.WBSps.ca/tree/main/rust/src) |
@@ -95,6 +96,8 @@ Open the XTM at [#discovery-10](https://xtm.wbsps.ca/#discovery-10) and [#discov
 | PORT | The port that the analyzer shows, or every port. |
 | NOTE · CC · PB · PC · SYSEX · CLOCK | Show or hide that kind of message. |
 | PAUSE · CLEAR | Stops the list · empties it. |
+| CONSOLE 1 INPUT · OUTPUT | The ports of the Console 1 surface (the channel strip unit). `NONE` until you pick one. The line below says whether each is open. |
+| FADER INPUT · OUTPUT | The ports of the Console 1 fader unit. What the keys of the surface switch: [the Audio Tap docs/CONSOLE1.md](https://github.com/WardBeckSystems/Ward-Beck-Audio-Tap/blob/main/docs/CONSOLE1.md). |
 
 ## Ins and outs
 

@@ -4,11 +4,11 @@
 .midi-bay { display: flex; flex: none; }
 .routing-unit .midi-bay { display: contents; }
 .dv-m498.midi-mod, .dv-m498.midi-an { width: 300px; }
-.midi-mod .midi-card { display: flex; flex-direction: column; gap: 10px; flex: 1 1 auto; min-height: 0; overflow: auto; color: var(--wbs-ink, #e6eaee); font-size: 0.7rem; padding: 0 10px; box-sizing: border-box; }
-.midi-mod .drawer-row, .midi-an .drawer-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.midi-mod .midi-card, .midi-c1 .midi-card { display: flex; flex-direction: column; gap: 10px; flex: 1 1 auto; min-height: 0; overflow: auto; color: var(--wbs-ink, #e6eaee); font-size: 0.7rem; padding: 0 10px; box-sizing: border-box; }
+.midi-mod .drawer-row, .midi-c1 .drawer-row, .midi-an .drawer-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .midi-mod .drawer-section-sub { font: 700 0.8rem ui-monospace, monospace; letter-spacing: 0.04em; opacity: 0.85; }
-.midi-mod .ctrl-select, .midi-an .ctrl-select { max-width: 62%; }
-.dv-m498.midi-mod .drawer-row > label, .dv-m498.midi-an .drawer-row > label { color: var(--wbs-ink, #e6eaee); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; font-size: 0.66rem; }
+.midi-mod .ctrl-select, .midi-c1 .ctrl-select, .midi-an .ctrl-select { max-width: 62%; }
+.dv-m498.midi-mod .drawer-row > label, .dv-m498.midi-c1 .drawer-row > label, .dv-m498.midi-an .drawer-row > label { color: var(--wbs-ink, #e6eaee); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; font-size: 0.66rem; }
 /* the TAP's map and its last lines, in and out */
 .midi-mod .midi-map, .midi-mod .midi-log {
   margin: 0; padding: 6px 8px; background: #08090b; color: #9bd17a; border-radius: 2px;
@@ -34,4 +34,4 @@
 .midi-did:empty { display: none; }
 /* the pick lists are rings: the red two-row screen as wide as the module, as the SETTINGS modules (user, 2026-12-13:
    "SCALE RULE!") */
-:is(.midi-mod, .midi-an) .dm-step { width: 100%; }
+:is(.midi-mod, .midi-c1, .midi-an) .dm-step { width: 100%; }

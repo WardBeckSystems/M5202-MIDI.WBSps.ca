@@ -9,6 +9,8 @@
  *
  * - MIDI: ON, INPUT, OUTPUT, MAP (WBS (Ward-Beck Systems) CC (Control Change) | Mackie HUI (Human User Interface)),
  *   BANK; the map and the TAP's last log lines. The TAP's own ports, "WBS XTM MIDI", are there while it is on.
+ * - CONSOLE 1: the INPUT and OUTPUT port of the Softube Console 1 and of the Console 1 Fader, the two surfaces of
+ *   the TAP (GET / POST /api/console1), and whether each is open. No port is picked at first.
  * - MIDI ANALYZER: 16 channel lamps (click one: only that channel), PORT, filter keys NOTE CC PB PC SYSEX CLOCK,
  *   PAUSE, CLEAR, the stuck notes, and each message decoded on the paper strip with what the XTM (Ward-Beck XTM
  *   console) did.
@@ -37,7 +39,13 @@ const STRIP_ROWS = 400;
 const LIT_MICROSECONDS = 300_000;
 /** The pick lists that are rings: a red two-row screen with BACK / NEXT (the setting-rings rule; user, 2026-12-13:
  * "SCALE RULE!": the faces as large as the module, as the SETTINGS modules). Their <select> stays, hidden. */
-const RINGS = ['midiIn', 'midiOut', 'midiMap', 'midiBank', 'midiAnPort'];
+const RINGS = ['midiIn', 'midiOut', 'midiMap', 'midiBank', 'midiAnPort', 'midiStripIn', 'midiStripOut', 'midiFaderIn', 'midiFaderOut'];
+
+/** The Console 1 pick lists: (identifier, unit, side, label). Why: build, paint and change read one table. */
+const CONSOLE1_PICKS: [string, 'strip' | 'fader', 'in' | 'out', string][] = [
+  ['midiStripIn', 'strip', 'in', 'Console 1 input'], ['midiStripOut', 'strip', 'out', 'Console 1 output'],
+  ['midiFaderIn', 'fader', 'in', 'Fader input'], ['midiFaderOut', 'fader', 'out', 'Fader output'],
+];
 
 /** The analyzer's filter keys: (key, label). Why: build makes one key for each. */
 const KINDS: [string, string][] = [['note', 'NOTE'], ['cc', 'CC'], ['pb', 'PB'], ['pc', 'PC'], ['sysex', 'SYSEX'], ['clock', 'CLOCK']];
@@ -45,6 +53,10 @@ const KINDS: [string, string][] = [['note', 'NOTE'], ['cc', 'CC'], ['pb', 'PB'],
 
 /** The reply of GET /api/midi. Why: the face shows it. */
 interface Midi { on: boolean; map: 'cc' | 'hui'; bank: number; in: string; out: string; ins: string[]; outs: string[]; virtual: string | null; scan: string; absent: boolean; table: string; log: string[] }
+/** One unit of the Console 1 surface, as GET /api/console1 gives it. */
+interface Console1Unit { in: string; out: string; attached: { in: boolean; out: boolean } }
+/** The reply of GET /api/console1. Why: the CONSOLE 1 module shows it. */
+interface Console1 { strip: Console1Unit; fader: Console1Unit; selected: number | null; ins: string[]; outs: string[]; error: string | null }
 /** One analyzer row, as GET /api/midi/analyzer gives it. Why: the strip shows each. */
 interface Row { t: number; port: string; dir: 'in' | 'out'; raw: string; type: string; kind: string; channel: number; data: string; did: string }
 /** The counts of one port, as the analyzer gives them. Why: the PORT line shows them. */
@@ -56,6 +68,8 @@ interface Analyzer { now: number; paused: boolean; filter: { port: string; chann
 export class MidiView {
   private midiState: Midi | null = null;
   private analyzerState: Analyzer | null = null;
+  private console1State: Console1 | null = null;
+  private console1Key = '';
   private online: boolean | null = null;
   private since = 0;
   private optionListKey = '';
@@ -83,6 +97,14 @@ export class MidiView {
         </div>
         <i class="dv-screw dv-screw-bottom"></i>
       </section>
+      <section class="dv-m498 midi-c1" data-rack-group="MIDI" data-rack-units="2" style="--rack-units:2" aria-label="CONSOLE 1">
+        <div class="dv-m498-top"><span>WBS</span><i class="dv-screw"></i><span>${MODEL}</span></div><div class="wbs-mod-does">CONSOLE 1</div>
+        <div class="midi-card">
+          ${CONSOLE1_PICKS.map(([id, , , label]) => selectRow(id, label)).join('')}
+          <div class="midi-state" data-console1-state aria-live="polite"></div>
+        </div>
+        <i class="dv-screw dv-screw-bottom"></i>
+      </section>
       <section class="dv-m498 midi-an" data-rack-group="MIDI" data-rack-units="4" style="--rack-units:4" aria-label="MIDI ANALYZER">
         <div class="dv-m498-top"><span>WBS</span><i class="dv-screw"></i><span>${MODEL}</span></div><div class="wbs-mod-does">ANALYZER</div>
         <div class="midi-lamps">${Array.from({ length: 16 }, (_, lampIndex) => `<button type="button" class="midi-lamp" data-midi-ch="${lampIndex + 1}" title="Channel ${lampIndex + 1}: click for it alone"><i class="ir-led ir-led-green"></i><span>${lampIndex + 1}</span></button>`).join('')}</div>
@@ -99,6 +121,7 @@ export class MidiView {
     this.element.addEventListener('change', (changeEvent) => this.change(changeEvent));
     registerApiHover((hoveredElement) => this.apiOf(hoveredElement));
     new ShownTimer(POLL_MILLISECONDS, () => this.poll()).watch(this.element.querySelector('.midi-mod')!);
+    new ShownTimer(POLL_MILLISECONDS, () => this.pollConsole1()).watch(this.element.querySelector('.midi-c1')!);
     new ShownTimer(ANALYZER_POLL_MILLISECONDS, () => this.pollAnalyzer()).watch(this.element.querySelector('.midi-an')!);
     return this;
   }
@@ -126,7 +149,8 @@ export class MidiView {
   private paintRings(): void {
     this.element.querySelectorAll<HTMLElement>('.dm-step').forEach((group) => {
       const select = group.querySelector('select');
-      if (select) paintStep(group, this.optionsOf(group), select.value, (value) => ({ 'midi-val': value }));
+      // A list that no reply has filled yet has no state to step to: it keeps its blank screen.
+      if (select?.options.length) paintStep(group, this.optionsOf(group), select.value, (value) => ({ 'midi-val': value }));
     });
   }
 
@@ -188,6 +212,34 @@ export class MidiView {
     else if (select.id === 'midiMap') this.set({ map: select.value });
     else if (select.id === 'midiBank') this.set({ bank: +select.value });
     else if (select.id === 'midiAnPort') this.filter();
+    const pick = CONSOLE1_PICKS.find(([id]) => id === select.id);
+    if (pick) this.post('/api/console1', { unit: pick[1], [pick[2]]: select.value }).then((reply) => { if (reply?.strip) this.paintConsole1(reply); });
+  }
+
+  // ── Console 1 ───────────────────────────────────────────────────────────────────────────────────────────────────
+
+  /** Reads GET /api/console1 and paints the CONSOLE 1 module. Why: its timer calls it while the module is shown. */
+  private pollConsole1(): void {
+    fetch(`${DAEMON}/api/console1`, { cache: 'no-store' })
+      .then((response) => (response.ok ? response.json() : Promise.reject(response.status)))
+      .then((reply: Console1) => this.paintConsole1(reply))
+      .catch((reason) => this.paintConsole1(null, reason === 404 ? 'THIS TAP HAS NO CONSOLE 1 SURFACE' : 'NO TAP'));
+  }
+
+  /** Paints the four port picks and the state line. Why: the poll and a pick call it. */
+  private paintConsole1(reply: Console1 | null, problem = ''): void {
+    this.console1State = reply;
+    const state = this.query('[data-console1-state]');
+    if (!reply) { state.textContent = problem; return; }
+    const open = (unit: Console1Unit) => (!unit.in && !unit.out ? 'NO PORT PICKED' : unit.attached.in && unit.attached.out ? 'OPEN' : unit.attached.in ? 'INPUT OPEN' : unit.attached.out ? 'OUTPUT OPEN' : 'NOT PLUGGED IN');
+    state.textContent = reply.error ?? `CONSOLE 1: ${open(reply.strip)} · FADER: ${open(reply.fader)}${reply.selected ? ` · CH ${reply.selected}` : ''}`;
+    const key = JSON.stringify([reply.ins, reply.outs, reply.strip.in, reply.strip.out, reply.fader.in, reply.fader.out]);
+    if (key === this.console1Key) return;
+    this.console1Key = key;
+    for (const [id, unit, side] of CONSOLE1_PICKS) {
+      const names = side === 'in' ? reply.ins : reply.outs;
+      this.options(this.query(`#${id}`), [['', 'None'], ...names.map((portName): [string, string] => [portName, portName])], reply[unit][side]);
+    }
   }
 
   /**
@@ -305,6 +357,9 @@ export class MidiView {
     const selectKeys: Record<string, [string, string]> = { midiIn: ['INPUT', 'in'], midiOut: ['OUTPUT', 'out'], midiMap: ['MAP', 'map'], midiBank: ['BANK', 'bank'] };
     const selected = selectKeys[element.id];
     if (selected && midi) return { module, does, control: selected[0], value: String((midi as any)[selected[1]]), method: 'POST', path: '/api/midi', body: { [selected[1]]: (midi as any)[selected[1]] }, read: `/api/midi → ${selected[1]}` };
+    const pick = CONSOLE1_PICKS.find(([id]) => id === element.id);
+    const surface = this.console1State;
+    if (pick && surface) return { module: 'CONSOLE 1', does: 'The Softube Console 1 surfaces of the TAP: the port of each unit', control: pick[3].toUpperCase(), value: surface[pick[1]][pick[2]], method: 'POST', path: '/api/console1', body: { unit: pick[1], [pick[2]]: surface[pick[1]][pick[2]] }, read: `/api/console1 → ${pick[1]}.${pick[2]}` };
     if (element.dataset.midiAn === 'pause') return { module: 'MIDI ANALYZER', does: analyzerDoes, control: 'PAUSE', value: this.analyzerState?.paused ? 'on' : 'off', range: 'true | false', method: 'POST', path: '/api/midi/analyzer', body: { pause: !this.analyzerState?.paused }, read: '/api/midi/analyzer → paused' };
     if (element.dataset.midiAn === 'clear') return { module: 'MIDI ANALYZER', does: analyzerDoes, control: 'CLEAR', value: '', method: 'POST', path: '/api/midi/analyzer', body: { clear: true } };
     if (element.dataset.midiKind || element.id === 'midiAnPort' || element.dataset.midiCh) {

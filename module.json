@@ -60,6 +60,35 @@
     },
     {
       "model": "M5202",
+      "name": "Console 1",
+      "foot": "CONSOLE 1",
+      "does": "A CONSOLE 1 SURFACE ON THE CONSOLE",
+      "view": "discovery",
+      "archive": null,
+      "from": null,
+      "core": {
+        "repo": "WardBeckSystems/M5202-MIDI.WBSps.ca",
+        "path": "rust/src",
+        "crate": "wbs-midi"
+      },
+      "engine": {
+        "plugin": "console1",
+        "device": "console1"
+      },
+      "io": {
+        "in": "data",
+        "out": "data"
+      },
+      "guide": [
+        "PICK the Console 1 port at INPUT.",
+        "PICK the same port at OUTPUT.",
+        "PUSH a track key on the unit.",
+        "TURN a knob on the unit.",
+        "WATCH that channel change."
+      ]
+    },
+    {
+      "model": "M5202",
       "name": "MIDI 2.0 Browser",
       "foot": "BROWSER",
       "does": "EVERY MIDI 2.0 DEVICE, OWN AND HEARD",
