@@ -6,7 +6,7 @@
 //! Programming Interface) (lib.rs). Used by lib.rs (start, open_output) and plugin.rs (start, through lib.rs).
 
 use crate::configuration::Configuration;
-use crate::layer::{live, on_midi, tick_out};
+use crate::layer::{claimed_ports, live, on_midi, tick_out};
 use crate::map::Hui;
 use crate::ports::{self, Found, Pace, Ports, OWN};
 use crate::{log, state};
@@ -142,6 +142,10 @@ pub fn start() {
                 (shared.configuration.clone(), shared.generation, watched(shared.face_at), watched(shared.analyzer_at))
             };
             let every_input = analyzed;
+            if configuration.on {
+                let claimed = claimed_ports();
+                live().claimed = claimed;
+            }
             if (configuration.on || faced || analyzed) && now >= next_scan {
                 let (inputs_found, outputs_found) = (ports::scan_inputs(), ports::scan_outputs());
                 let found = if ports::subsystem_absent(&inputs_found, &outputs_found) {

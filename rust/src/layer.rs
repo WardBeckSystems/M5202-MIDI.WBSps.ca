@@ -36,12 +36,38 @@ pub(crate) struct Live {
     pub(crate) outputs: Vec<(String, MidiOutputConnection)>,
     pub(crate) sent: VecDeque<(Vec<u8>, Instant)>,
     pub(crate) touched: [Option<Instant>; 8],
+    /// The ports that a control surface of the Tap is picked on.
+    pub(crate) claimed: Claimed,
+}
+
+/// The names of the ports that a control surface holds: the layer does not listen to the inputs or send to the outputs,
+/// so that one knob moves one target (XTM.WBSps.ca#258).
+#[derive(Default, Clone, PartialEq, Debug)]
+pub(crate) struct Claimed {
+    pub(crate) inputs: Vec<String>,
+    pub(crate) outputs: Vec<String>,
+}
+
+impl Claimed {
+    /// Reads {"in": [names], "out": [names]}; anything else claims nothing.
+    pub(crate) fn from_json(reply: &Value) -> Claimed {
+        let names = |side: &str| reply[side].as_array().map(|list| list.iter().filter_map(|name| name.as_str().map(str::to_string)).collect()).unwrap_or_default();
+        Claimed { inputs: names("in"), outputs: names("out") }
+    }
+}
+
+/// Asks the host which ports the Console 1 surface is picked on. A Tap without that plugin claims nothing.
+pub(crate) fn claimed_ports() -> Claimed {
+    match wbs_plugin::route_get("/api/console1/claimed", "") {
+        Some(Ok(Reply::Json(_, body))) => serde_json::from_slice(&body).map(|reply| Claimed::from_json(&reply)).unwrap_or_default(),
+        _ => Claimed::default(),
+    }
 }
 
 /// Gives the conversion state, locked. Why: the inputs' threads, the worker and the API (Application Programming Interface) share it.
 pub(crate) fn live() -> MutexGuard<'static, Live> {
     static LIVE: OnceLock<Mutex<Live>> = OnceLock::new();
-    LIVE.get_or_init(|| Mutex::new(Live { configuration: Configuration::default(), known: HashMap::new(), hui: Hui::default(), own_output: None, outputs: Vec::new(), sent: VecDeque::new(), touched: [None; 8] }))
+    LIVE.get_or_init(|| Mutex::new(Live { configuration: Configuration::default(), known: HashMap::new(), hui: Hui::default(), own_output: None, outputs: Vec::new(), sent: VecDeque::new(), touched: [None; 8], claimed: Claimed::default() }))
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
@@ -78,6 +104,9 @@ fn post_faders(body: &Value) -> Option<Value> {
 fn handle_in(live_state: &mut Live, port: &str, bytes: &[u8], post: &mut dyn FnMut(&Value) -> Option<Value>) -> (String, Vec<u8>) {
     if !live_state.configuration.on {
         return ("ignored (MIDI layer off)".into(), Vec::new());
+    }
+    if live_state.claimed.inputs.iter().any(|claimed| claimed == port) {
+        return ("ignored (a control surface's port)".into(), Vec::new());
     }
     if live_state.configuration.input != "*" && port != live_state.configuration.input && port != OWN {
         return ("ignored (not the chosen input)".into(), Vec::new());
@@ -122,7 +151,9 @@ fn handle_in(live_state: &mut Live, port: &str, bytes: &[u8], post: &mut dyn FnM
 pub(crate) fn send(live_state: &mut Live, bytes: &[u8], why: &str) {
     for message in wire::split(bytes) {
         let own = live_state.own_output.as_mut().map(|connection| (OWN, connection));
-        for (name, connection) in own.into_iter().chain(live_state.outputs.iter_mut().map(|(name, connection)| (name.as_str(), connection))) {
+        let claimed = &live_state.claimed.outputs;
+        let chosen = live_state.outputs.iter_mut().filter(|(name, _)| !claimed.contains(name)).map(|(name, connection)| (name.as_str(), connection));
+        for (name, connection) in own.into_iter().chain(chosen) {
             let did = match connection.send(&message) {
                 Ok(()) => why.to_string(),
                 Err(send_error) => format!("{why} (not sent: {send_error})"),
@@ -198,7 +229,7 @@ mod tests {
 
     /// Gives a conversion state with no ports.
     fn test_live(configuration: Configuration) -> Live {
-        Live { configuration, known: HashMap::new(), hui: Hui::default(), own_output: None, outputs: Vec::new(), sent: VecDeque::new(), touched: [None; 8] }
+        Live { configuration, known: HashMap::new(), hui: Hui::default(), own_output: None, outputs: Vec::new(), sent: VecDeque::new(), touched: [None; 8], claimed: Claimed::default() }
     }
 
     #[test]
@@ -230,6 +261,15 @@ mod tests {
         assert_eq!(handle_in(&mut live_state, "PAD", &[0x90, 60, 1], &mut never).0, "ignored (not mapped)");
         let mut live_state = test_live(Configuration { on: true, map: Map::Hui, ..Configuration::default() });
         assert_eq!(handle_in(&mut live_state, "DAW", &[0x90, 0, 0], &mut never), ("ping answered".into(), vec![0x90, 0, 0x7F]));
+    }
+
+    #[test]
+    fn a_control_surfaces_port_moves_nothing_here() {
+        let mut never = |_: &Value| -> Option<Value> { panic!("the console was set") };
+        let mut live_state = test_live(Configuration { on: true, input: "*".into(), ..Configuration::default() });
+        live_state.claimed = Claimed::from_json(&json!({"in": ["Console 1"], "out": ["Console 1"]}));
+        assert_eq!(handle_in(&mut live_state, "Console 1", &[0xB0, 7, 100], &mut never).0, "ignored (a control surface's port)");
+        assert_eq!(Claimed::from_json(&json!(null)), Claimed::default());
     }
 
     #[test]

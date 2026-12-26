@@ -14,6 +14,7 @@
 //!   hardware. The worker makes them while the layer is on.
 //! - INPUT "*" listens to each port plugged in. A name listens to that port (and the Tap's own). OUTPUT is a port's
 //!   name, beside the Tap's own.
+//!   A port that the Console 1 surface is picked on (GET /api/console1/claimed) is left to that surface.
 //! - Supervision (ports.rs, after APK.plugin.protocol.MIDI): the worker asks for the lists again on the hot-plug
 //!   curves, attaches the inputs again when the set changes, and never takes the Tap's own ports for devices.
 //! - The analyzer (analyzer.rs): each message on each port, in and out, with what the XTM did with it. While it is

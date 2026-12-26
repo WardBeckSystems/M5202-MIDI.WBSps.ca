@@ -18,7 +18,7 @@ It runs [test/module-test.json](test/module-test.json): links, `cargo test -p wb
 
 - The wire grammar against the APK vectors ([rust/vectors/midi_wire.json](rust/vectors/midi_wire.json)): Note, CC, PC, 14-bit PitchBend, Raw, SysEx both ways with its 7-bit check. A byte stream split into whole messages (running status, real-time bytes, SysEx).
 - The maps: the fader taper both ways, WBS CC in and out on every control, the bank, Mackie HUI faders (14-bit), V-pot rings and deltas, mute and solo, the ping.
-- The layer: a message moves the console once and is not sent back; off, an unchosen input, an echo and an unmapped message are ignored and say so; a console change is learned first, then sent.
+- The layer: a message moves the console once and is not sent back; off, an unchosen input, a port that the Console 1 surface is picked on, an echo and an unmapped message are ignored and say so; a console change is learned first, then sent.
 - Port supervision: an empty bench and no MIDI subsystem read differently, the two retry curves (250 ms → 5 s, 2 s → 60 s), the Tap's own ports are never devices.
 - The analyzer: names (C4, Volume), decoding (HUI strip text from SysEx), rows since a time, stats per port (clock, sense, channels), stuck notes, the filter, pause, clear, five minutes at most.
 - Every parameter reads a value and its body parses.

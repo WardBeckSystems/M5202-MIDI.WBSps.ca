@@ -403,6 +403,9 @@ The face: 16 channel lamps (click one: that channel alone), PORT, filter keys NO
 
 `wire.rs`, its vectors, the port supervision (`is_own_port`, the two retry curves, an empty bench told apart from no MIDI subsystem) and the SysEx both ways come from APK.plugin.protocol.MIDI (LikeDotAudio, a private repository; APK.audio, MIT).
 
+A port that the Softube Console 1 surface of the Audio Tap is picked on is left to that surface: the layer does not listen to it
+or send to it, so one knob moves one target.
+
 ## MIDI 2.0
 
 **Draft.** The faces BROWSER, TREE, GENERATOR and ANALYZER of MIDI 2.0 (`web/midi2.ts`) call these paths:
