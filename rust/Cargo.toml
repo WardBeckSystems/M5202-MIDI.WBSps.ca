@@ -13,10 +13,14 @@ name = "wbs_midi"
 
 [dependencies]
 serde_json.workspace = true
+wbs-common.workspace = true
 wbs-log.workspace = true
 wbs-plugin.workspace = true
 # the ports: ALSA on Linux, CoreMIDI on macOS, WinMM on Windows
 midir = "0.11"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+alsa = "0.11"
 
 [build-dependencies]
 wbs-plugin-build.workspace = true

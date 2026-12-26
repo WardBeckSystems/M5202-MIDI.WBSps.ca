@@ -25,11 +25,16 @@ impl Plugin for Midi {
     /// Starts the worker. Why: the host starts each plugin once.
     fn start(&self) {
         crate::start();
+        crate::bucket_midi::start();
+        crate::midi2_api::start();
     }
     /// Answers GET /api/midi and /api/midi/analyzer. Why: the faces poll them.
     fn get(&self, path: &str, query: &str) -> Option<RouteResult> {
         match path {
             "/api/midi" => Some(Ok(json_reply(&crate::status()))),
+            "/api/midi/buckets" => Some(Ok(json_reply(&crate::bucket_midi::status()))),
+            "/api/midi2" => Some(Ok(json_reply(&crate::midi2_api::status()))),
+            "/api/midi2/log" => Some(Ok(json_reply(&crate::midi2_api::log(query)))),
             "/api/midi/analyzer" => Some(Ok(json_reply(&crate::analyzer_status(query)))),
             _ => None,
         }
@@ -38,6 +43,8 @@ impl Plugin for Midi {
     fn post(&self, path: &str, body: &str) -> Option<RouteResult> {
         match path {
             "/api/midi" => Some(loads_obj(body).and_then(|request| crate::control(&request)).map(|reply| json_reply(&reply))),
+            "/api/midi/buckets" => Some(loads_obj(body).map(|request| json_reply(&crate::bucket_midi::control(&request)))),
+            "/api/midi2" => Some(loads_obj(body).and_then(|request| crate::midi2_api::control(&request)).map(|answer| json_reply(&answer))),
             "/api/midi/analyzer" => Some(loads_obj(body).and_then(|request| crate::analyzer::control(&request)).map(|reply| json_reply(&reply))),
             _ => None,
         }
@@ -58,7 +65,10 @@ pub fn params() -> Vec<wbs_plugin::params::Param> {
     const PLUGIN: &str = "midi";
     const LAYER_PATH: &str = "/api/midi";
     const ANALYZER_PATH: &str = "/api/midi/analyzer";
+    const BUCKETS_PATH: &str = "/api/midi/buckets";
     vec![
+        Param::boolean(PLUGIN, "midi/buckets/send", "BUCKET MIDI · SEND").read(BUCKETS_PATH, "/send").write(BUCKETS_PATH, r#"{"send": $v}"#),
+        Param::boolean(PLUGIN, "midi/buckets/receive", "BUCKET MIDI · RECEIVE").read(BUCKETS_PATH, "/receive").write(BUCKETS_PATH, r#"{"receive": $v}"#),
         Param::boolean(PLUGIN, "midi/on", "MIDI · ON").read(LAYER_PATH, "/on").write(LAYER_PATH, r#"{"on": $v}"#),
         Param::options(PLUGIN, "midi/map", "MIDI · MAP", &["cc", "hui"]).read(LAYER_PATH, "/map").write(LAYER_PATH, r#"{"map": $v}"#),
         Param::number(PLUGIN, "midi/bank", "MIDI · BANK", 1.0, (crate::map::CHANNELS - 7) as f64, "CH", 8.0).read(LAYER_PATH, "/bank").write(LAYER_PATH, r#"{"bank": $v}"#),
@@ -76,9 +86,10 @@ mod tests {
     fn every_parameter_reads_a_value_and_its_body_parses() {
         let status = crate::status();
         let analyzer_reply = crate::analyzer::snapshot(u64::MAX);
+        let buckets = crate::bucket_midi::status();
         for parameter in super::params() {
             if let Some((path, pointer)) = &parameter.get {
-                let reply = if path == "/api/midi" { &status } else { &analyzer_reply };
+                let reply = if path == "/api/midi" { &status } else if path == "/api/midi/buckets" { &buckets } else { &analyzer_reply };
                 assert!(reply.pointer(pointer).is_some(), "{} reads nothing at {pointer}", parameter.path);
             }
             let probe = match &parameter.kind {
