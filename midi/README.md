@@ -13,6 +13,17 @@ Draft, under the development manufacturer identifier 7D. Written by `tools/midi2
 | `24` | Profile Enabled Report |
 | `25` | Profile Disabled Report |
 
+## console1 (bucket CONTROL, 19)
+
+Profile `7D 00 00 13 01`. Resources: ResourceList, DeviceInfo, State.
+
+| Parameter | Kind |
+|---|---|
+| `console1/fader/in` | text |
+| `console1/fader/out` | text |
+| `console1/strip/in` | text |
+| `console1/strip/out` | text |
+
 ## midi (bucket CONTROL, 19)
 
 Profile `7D 00 00 13 01`. Resources: ResourceList, DeviceInfo, State.
@@ -22,6 +33,8 @@ Profile `7D 00 00 13 01`. Resources: ResourceList, DeviceInfo, State.
 | `midi/analyzer/clear` | action |
 | `midi/analyzer/pause` | bool |
 | `midi/bank` | number |
+| `midi/buckets/receive` | bool |
+| `midi/buckets/send` | bool |
 | `midi/in` | text |
 | `midi/map` | enum |
 | `midi/on` | bool |

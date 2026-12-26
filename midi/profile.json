@@ -15,11 +15,47 @@
   "names": [
     "MIDI",
     "MIDI Analyzer",
+    "Console 1",
     "MIDI 2.0 Browser",
     "MIDI 2.0 Tree",
     "MIDI 2.0 Generator"
   ],
   "devices": [
+    {
+      "plugin": "console1",
+      "bucket": "CONTROL",
+      "bucket_identifier": 19,
+      "profile_identifier": [
+        "7D",
+        "00",
+        "00",
+        "13",
+        "01"
+      ],
+      "resources": [
+        "ResourceList",
+        "DeviceInfo",
+        "State"
+      ],
+      "parameters": [
+        {
+          "path": "console1/fader/in",
+          "kind": "text"
+        },
+        {
+          "path": "console1/fader/out",
+          "kind": "text"
+        },
+        {
+          "path": "console1/strip/in",
+          "kind": "text"
+        },
+        {
+          "path": "console1/strip/out",
+          "kind": "text"
+        }
+      ]
+    },
     {
       "plugin": "midi",
       "bucket": "CONTROL",
@@ -52,6 +88,14 @@
           "max": 121.0,
           "step": 8.0,
           "unit": "CH"
+        },
+        {
+          "path": "midi/buckets/receive",
+          "kind": "bool"
+        },
+        {
+          "path": "midi/buckets/send",
+          "kind": "bool"
         },
         {
           "path": "midi/in",
