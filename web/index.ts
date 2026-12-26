@@ -21,6 +21,7 @@ import { registerApiHover, type ApiTarget } from '../../src/app/api-hover';
 import { tapBase } from '../../src/core/tap-base';
 import { CHANNELS } from '../../src/modules/console-size';
 import { stepHtml, paintStep, stepScreenClick, type StepOpt } from '../../src/views/xtm/lib/dot-step';
+import { escapeMarkup } from '../../src/core/escape-markup';
 
 /** The model number on both faces (the words at the foot tell them apart). Why: hold it for the module's board. */
 const MODEL = 'M5202';
@@ -41,9 +42,6 @@ const RINGS = ['midiIn', 'midiOut', 'midiMap', 'midiBank', 'midiAnPort'];
 /** The analyzer's filter keys: (key, label). Why: build makes one key for each. */
 const KINDS: [string, string][] = [['note', 'NOTE'], ['cc', 'CC'], ['pb', 'PB'], ['pc', 'PC'], ['sysex', 'SYSEX'], ['clock', 'CLOCK']];
 
-/** Escapes text for HTML (HyperText Markup Language). Why: port names and decoded data go into the page. */
-const escapeHtml = (value: unknown) =>
-  String(value ?? '').replace(/[&<>"]/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[character]!));
 
 /** The reply of GET /api/midi. Why: the face shows it. */
 interface Midi { on: boolean; map: 'cc' | 'hui'; bank: number; in: string; out: string; ins: string[]; outs: string[]; virtual: string | null; scan: string; absent: boolean; table: string; log: string[] }
@@ -214,7 +212,7 @@ export class MidiView {
   private options(select: HTMLSelectElement, list: [string, string][], now: string): void {
     if (document.activeElement === select) return;
     if (!list.some(([value]) => value === now)) list.push([now, `${now} (not plugged in)`]);
-    select.innerHTML = list.map(([value, label]) => `<option value="${escapeHtml(value)}"${value === now ? ' selected' : ''}>${escapeHtml(label)}</option>`).join('');
+    select.innerHTML = list.map(([value, label]) => `<option value="${escapeMarkup(value)}"${value === now ? ' selected' : ''}>${escapeMarkup(label)}</option>`).join('');
     this.paintRings();
   }
 
@@ -287,13 +285,13 @@ export class MidiView {
     if (atEnd) strip.scrollTop = strip.scrollHeight;
   }
 
-  /** Gives one row of the strip as HTML. Why: paintAnalyzer adds the new rows. */
+  /** Gives one row of the strip as HTML (HyperText Markup Language). Why: paintAnalyzer adds the new rows. */
   private row(row: Row): string {
     const time = new Date(row.t / 1000);
     const clockText = `${time.toLocaleTimeString([], { hour12: false })}.${String(time.getMilliseconds()).padStart(3, '0')}`;
     const channel = row.channel ? `CH ${row.channel}` : '';
-    return `<div class="midi-r midi-${row.dir}" title="${escapeHtml(`${row.port} · ${row.raw}`)}"><span class="midi-t">${clockText}</span><span class="midi-d">${row.dir === 'in' ? 'IN' : 'OUT'}</span>`
-      + `<span class="midi-ty">${escapeHtml(row.type)} ${channel}</span><span class="snmp-v">${escapeHtml(row.data)}</span><span class="midi-did">${escapeHtml(row.did)}</span></div>`;
+    return `<div class="midi-r midi-${row.dir}" title="${escapeMarkup(`${row.port} · ${row.raw}`)}"><span class="midi-t">${clockText}</span><span class="midi-d">${row.dir === 'in' ? 'IN' : 'OUT'}</span>`
+      + `<span class="midi-ty">${escapeMarkup(row.type)} ${channel}</span><span class="snmp-v">${escapeMarkup(row.data)}</span><span class="midi-did">${escapeMarkup(row.did)}</span></div>`;
   }
 
   /** Gives what a control here is on the TAP. Why: the card that a resting pointer opens shows it. */

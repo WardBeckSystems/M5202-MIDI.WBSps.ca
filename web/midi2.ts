@@ -7,6 +7,7 @@
 import './midi2.css';
 import { ShownTimer } from '../../src/modules/visible-loop';
 import { tapBase } from '../../src/core/tap-base';
+import { escapeMarkup } from '../../src/core/escape-markup';
 
 const MODEL = 'M5202';
 const DAEMON = tapBase();
@@ -15,8 +16,6 @@ interface Device { unique: string; bucket: string; bucket_identifier: number; mo
 interface Status { running: boolean; control: boolean; own: Device[]; heard: Device[] }
 interface Log { next: number; rows: { count: number; way: string; text: string }[] }
 
-const escapeHtml = (value: unknown) =>
-  String(value ?? '').replace(/[&<>"]/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[character]!));
 
 /** A number as `count` bytes of 7 bits, the low byte first. */
 const split = (value: number, count: number) => Array.from({ length: count }, (_, place) => (value >> (7 * place)) & 127);
@@ -119,7 +118,7 @@ export class Midi2View {
     const all = [...status.heard, ...status.own].filter((device) => `${device.unique} ${device.bucket} ${device.module} ${device.port ?? 'this tap'}`.toLowerCase().includes(words));
     this.find('[data-midi2-count]').textContent = `${status.running ? '' : 'NOT RUNNING · '}${status.own.length} OWN · ${status.heard.length} HEARD`;
     const line = (device: Device) => `<button type="button" class="midi2-row" data-midi2-unique="${device.unique}" title="bucket ${device.bucket_identifier} · module ${device.module_identifier}">
-      <span>${device.unique}</span><span>${escapeHtml(device.bucket || device.bucket_identifier)}</span><span>${escapeHtml(device.module || device.module_identifier)}</span><span>${escapeHtml(device.port ?? 'THIS TAP')}${device.identical ? ' · FOLLOWED' : ''}</span></button>`;
+      <span>${device.unique}</span><span>${escapeMarkup(device.bucket || device.bucket_identifier)}</span><span>${escapeMarkup(device.module || device.module_identifier)}</span><span>${escapeMarkup(device.port ?? 'THIS TAP')}${device.identical ? ' · FOLLOWED' : ''}</span></button>`;
     this.find('[data-midi2-list]').innerHTML = all.slice(0, 200).map(line).join('');
     const buckets = new Map<string, Device[]>();
     for (const device of all) {
@@ -129,6 +128,6 @@ export class Midi2View {
     const tree = this.find('[data-midi2-tree]');
     const open = new Set([...tree.querySelectorAll<HTMLElement>('details[open]')].map((branch) => branch.dataset.bucket));
     tree.innerHTML = [...buckets].sort().map(([bucket, devices]) =>
-      `<details data-bucket="${escapeHtml(bucket)}"${open.has(bucket) ? ' open' : ''}><summary>${escapeHtml(bucket)} · ${devices.length}</summary>${devices.map(line).join('')}</details>`).join('');
+      `<details data-bucket="${escapeMarkup(bucket)}"${open.has(bucket) ? ' open' : ''}><summary>${escapeMarkup(bucket)} · ${devices.length}</summary>${devices.map(line).join('')}</details>`).join('');
   }
 }
