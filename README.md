@@ -431,6 +431,14 @@ A module has no installer of its own. The plugin is part of the Audio Tap. The f
 
 A release holds a change to this module only if it was built after that change.
 
+## Test this repository alone
+
+A clone of this repository is enough: the shared crates come from git. On Linux, first install `libasound2-dev libudev-dev pkg-config`.
+
+```sh
+cargo test --locked --manifest-path rust/Cargo.toml
+```
+
 ## Licence
 
 Apache License 2.0: [LICENSE](LICENSE), [NOTICE](NOTICE).
