@@ -13,8 +13,12 @@ use wbs_plugin::params::{Kind, Param};
 
 /// A number's range at least this wide is one that the Tap did not declare.
 const UNDECLARED: f64 = 1e9;
-/// The development manufacturer identifier (not registered).
-const MANUFACTURER: u32 = 0x7d;
+/// Our manufacturer System Exclusive identifier, as the three bytes of MIDI-CI (MIDI Capability Inquiry). A one-byte
+/// identifier is followed by two zeros; a registered three-byte one starts with 00. Why: this is the one place to change
+/// when the registered identifier is supplied (XTM#259). Until then: 7D, the development identifier (not registered).
+pub const MANUFACTURER_IDENTIFIER: [u8; 3] = [0x7d, 0x00, 0x00];
+/// The identifier as the number that an identity carries (7 bits a byte, the first byte lowest).
+const MANUFACTURER: u32 = MANUFACTURER_IDENTIFIER[0] as u32 | (MANUFACTURER_IDENTIFIER[1] as u32) << 7 | (MANUFACTURER_IDENTIFIER[2] as u32) << 14;
 const LOG: usize = 500;
 
 fn hash(text: &str) -> u32 {
@@ -112,7 +116,8 @@ fn identity(channel: &Channel) -> Identity {
 
 /// The profile identifier of a module: the development (non-commercial) identifier, the bucket, version 1.
 fn profile_of(channel: &Channel) -> [u8; 5] {
-    [MANUFACTURER as u8, 0, 0, bucket_number(channel.bucket) as u8, 1]
+    let [first, second, third] = MANUFACTURER_IDENTIFIER;
+    [first, second, third, bucket_number(channel.bucket) as u8, 1]
 }
 
 impl Node {
@@ -415,6 +420,12 @@ impl Node {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Why: the identifier is one constant; what carries it must follow it (XTM#259).
+    #[test]
+    fn the_manufacturer_identifier_is_carried_as_the_constant_gives_it() {
+        assert_eq!(midi2::split(MANUFACTURER, 3), MANUFACTURER_IDENTIFIER.to_vec());
+    }
 
     fn node(tap: &str) -> Node {
         let mut node = Node::new(tap.into());

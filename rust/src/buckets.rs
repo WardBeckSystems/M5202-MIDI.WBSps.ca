@@ -17,6 +17,7 @@
 //!
 //! This file is the logic, with no input or output; buckets_alsa.rs owns the ports.
 
+use crate::midi2_node::MANUFACTURER_IDENTIFIER;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::time::{Duration, Instant};
@@ -28,8 +29,12 @@ const OWN_ECHO: Duration = Duration::from_secs(3);
 const TOP: f64 = 16_383.0;
 /// The longest text that goes in one message, in bytes.
 const TEXT: usize = 100;
-/// The start of each SysEx message here: non-commercial identifier 7D, "WB".
-const HEAD: [u8; 4] = [0xf0, 0x7d, b'W', b'B'];
+/// The start of each SysEx (System Exclusive) message here: F0, our manufacturer identifier (one byte, or all three
+/// when it starts with 00), "WB".
+fn head() -> Vec<u8> {
+    let length = if MANUFACTURER_IDENTIFIER[0] == 0 { 3 } else { 1 };
+    [&[0xf0], &MANUFACTURER_IDENTIFIER[..length], &b"WB"[..]].concat()
+}
 const IDENTITY: u8 = 1;
 const WORDS: u8 = 2;
 
@@ -158,7 +163,7 @@ fn wire_of(kind: &Kind, value: &Value) -> Option<Wire> {
 }
 
 fn system_exclusive(kind: u8, words: &str) -> Message {
-    let mut bytes = HEAD.to_vec();
+    let mut bytes = head();
     bytes.push(kind);
     // hexadecimal keeps every byte of the text below 128
     bytes.extend(words.bytes().flat_map(|byte| format!("{byte:02x}").into_bytes()));
@@ -167,7 +172,7 @@ fn system_exclusive(kind: u8, words: &str) -> Message {
 }
 
 fn words_of(bytes: &[u8]) -> Option<(u8, String)> {
-    let body = bytes.strip_prefix(&HEAD[..])?.strip_suffix(&[0xf7])?;
+    let body = bytes.strip_prefix(head().as_slice())?.strip_suffix(&[0xf7])?;
     let (kind, digits) = body.split_first()?;
     let decoded: Option<Vec<u8>> = digits.chunks(2).map(|pair| u8::from_str_radix(std::str::from_utf8(pair).ok()?, 16).ok()).collect();
     Some((*kind, String::from_utf8(decoded?).ok()?))

@@ -5,7 +5,7 @@
 //! GET /api/midi2/log?since=n: {next, rows: [{n, way, text}]}
 //! POST /api/midi2: {"discover": true} | {"control": true or false} | {"send": "F0 7E … F7"} (the generator)
 
-use crate::midi2_node::Node;
+use crate::midi2_node::{Node, MANUFACTURER_IDENTIFIER};
 use serde_json::{json, Map, Value};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, OnceLock};
@@ -41,6 +41,7 @@ pub fn status() -> Value {
     let mut listing = node().listing();
     listing["running"] = json!(RUNNING.load(Ordering::Relaxed));
     listing["control"] = json!(CONTROL.load(Ordering::Relaxed));
+    listing["manufacturer_identifier"] = json!(MANUFACTURER_IDENTIFIER);
     listing
 }
 

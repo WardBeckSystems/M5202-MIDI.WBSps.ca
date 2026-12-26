@@ -13,7 +13,7 @@ const MODEL = 'M5202';
 const DAEMON = tapBase();
 
 interface Device { unique: string; bucket: string; bucket_identifier: number; module: string; module_identifier: number; port?: string; manufacturer?: string; identical?: boolean; followers?: number; parameters?: number }
-interface Status { running: boolean; control: boolean; own: Device[]; heard: Device[] }
+interface Status { running: boolean; control: boolean; own: Device[]; heard: Device[]; manufacturer_identifier?: number[] }
 interface Log { next: number; rows: { count: number; way: string; text: string }[] }
 
 
@@ -101,8 +101,9 @@ export class Midi2View {
     const bytes = this.find<HTMLTextAreaElement>('[data-midi2-bytes]');
     if (key === 'discover') this.post({ discover: true });
     else if (key === 'control' && this.status) this.post({ control: !this.status.control });
-    // identity of the generator: development manufacturer, profiles and property exchange, 4096 bytes, path 0
-    else if (key === 'inquiry') bytes.value = message(0x70, destination, [0x7d, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x0c, ...split(4096, 4), 0]);
+    // identity of the generator: the Tap's manufacturer identifier (a Tap that does not say it is an older one, with the
+    // development identifier), profiles and property exchange, 4096 bytes, path 0
+    else if (key === 'inquiry') bytes.value = message(0x70, destination, [...(this.status?.manufacturer_identifier ?? [0x7d, 0, 0]), 0, 0, 0, 0, 0, 0, 0, 0, 0x0c, ...split(4096, 4), 0]);
     else if (key === 'profiles') bytes.value = message(0x20, destination, []);
     else if (key === 'state') bytes.value = message(0x34, destination, get('State'));
     else if (key === 'send') this.post({ send: bytes.value });
