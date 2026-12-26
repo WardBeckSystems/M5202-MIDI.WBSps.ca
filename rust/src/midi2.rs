@@ -206,7 +206,7 @@ mod tests {
 
     #[test]
     fn messages_go_both_ways() {
-        let identity = Identity { manufacturer: 0x7d, family: 3, model: 200, revision: 0x0abc_def };
+        let identity = Identity { manufacturer: 0x7d, family: 3, model: 200, revision: 0x00ab_cdef };
         let sent = Envelope { kind: kind::DISCOVERY, source: 0x123_4567, destination: EVERYONE, data: identity_data(identity, false) };
         let bytes = encode(&sent);
         assert!(bytes[1..bytes.len() - 1].iter().all(|byte| *byte < 128));
