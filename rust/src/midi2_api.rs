@@ -128,6 +128,16 @@ mod port {
         }
     }
 
+    /// Sends one System Exclusive message to every subscriber.
+    fn say(sequencer: &Seq, port: i32, bytes: Vec<u8>) {
+        node().note("OUT", &bytes);
+        let mut event = Event::new_ext(EventType::Sysex, bytes);
+        event.set_source(port);
+        event.set_subs();
+        event.set_direct();
+        let _ = sequencer.event_output_direct(&mut event);
+    }
+
     pub fn run() -> Result<(), String> {
         let fault = |error: alsa::Error| error.to_string();
         let sequencer = Seq::open(None, None, true).map_err(fault)?;
@@ -155,6 +165,14 @@ mod port {
             if pushed || at.duration_since(looked) >= Duration::from_secs(2) {
                 looked = at;
                 join(&sequencer, own, port, everyone, &mut joined);
+                // a port that is gone takes its devices with it
+                joined.retain(|(client, number), name| {
+                    let there = sequencer.get_any_port_info(Addr { client: *client, port: *number }).is_ok();
+                    if !there {
+                        node().gone(name);
+                    }
+                    there
+                });
             }
             if pushed || at.duration_since(asked) >= Duration::from_secs(10) {
                 asked = at;
@@ -208,12 +226,13 @@ mod port {
             }
             waiting.extend(outbox().drain(..));
             for bytes in waiting.drain(..waiting.len().min(32)) {
-                node().note("OUT", &bytes);
-                let mut event = Event::new_ext(EventType::Sysex, bytes);
-                event.set_source(port);
-                event.set_subs();
-                event.set_direct();
-                let _ = sequencer.event_output_direct(&mut event);
+                say(&sequencer, port, bytes);
+            }
+            if wbs_common::is_shutting_down() {
+                for bytes in node().farewell() {
+                    say(&sequencer, port, bytes);
+                }
+                return Ok(());
             }
             std::thread::sleep(Duration::from_millis(20));
         }

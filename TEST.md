@@ -40,7 +40,7 @@ What `aconnect -l` shows (Linux):
 5. MAP Mackie HUI with a DAW's HUI surface on `WBS XTM MIDI`: the ping is answered, the DAW's faders move CH 1-8 and the console's go back. Its strip names show as SysEx rows (`HUI strip 1 "…"`).
 6. ANALYZER: NOTE off hides notes; PAUSE stops new rows; CLEAR empties it; hold a note with its off lost: `STUCK: CH 1 C4`.
 
-The MIDI 2.0 faces (LOGIC ▸ MIDI 2.0) have no test. Their engine is not in this repository yet.
+The MIDI 2.0 faces (NMOS ▸ MIDI 2.0) have no automated test of their own. Their engine (`rust/src/midi2*.rs`) is in `cargo test`; the ALSA port is not tested.
 
 Last test by hand: not recorded.
 

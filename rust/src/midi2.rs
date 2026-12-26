@@ -15,6 +15,12 @@ pub mod kind {
     pub const DISCOVERY: u8 = 0x70;
     pub const DISCOVERY_REPLY: u8 = 0x71;
     pub const INVALIDATE: u8 = 0x7e;
+    pub const ENDPOINT_INQUIRY: u8 = 0x72;
+    pub const ENDPOINT_REPLY: u8 = 0x73;
+    /// Acknowledge.
+    pub const ACKNOWLEDGE: u8 = 0x7d;
+    /// Negative acknowledge.
+    pub const NEGATIVE_ACKNOWLEDGE: u8 = 0x7f;
     pub const PROFILE_INQUIRY: u8 = 0x20;
     pub const PROFILE_REPLY: u8 = 0x21;
     pub const PROFILE_ON: u8 = 0x22;
@@ -37,6 +43,10 @@ pub fn name_of(kind_byte: u8) -> &'static str {
         kind::DISCOVERY => "Discovery",
         kind::DISCOVERY_REPLY => "Reply to Discovery",
         kind::INVALIDATE => "Invalidate MUID",
+        kind::ENDPOINT_INQUIRY => "Endpoint Inquiry",
+        kind::ENDPOINT_REPLY => "Reply to Endpoint Inquiry",
+        kind::ACKNOWLEDGE => "ACK (acknowledge)",
+        kind::NEGATIVE_ACKNOWLEDGE => "NAK (negative acknowledge)",
         kind::PROFILE_INQUIRY => "Profile Inquiry",
         kind::PROFILE_REPLY => "Reply to Profile Inquiry",
         kind::PROFILE_ON => "Set Profile On",
@@ -138,6 +148,35 @@ pub fn plain(json: &str) -> Vec<u8> {
     out
 }
 
+/// Why a message is not acknowledged (the status code of a NAK).
+pub mod status {
+    pub const NOT_SUPPORTED: u8 = 0x01;
+    pub const PROFILE_NOT_SUPPORTED: u8 = 0x04;
+    pub const MALFORMED: u8 = 0x41;
+}
+
+/// The data of a NAK (negative acknowledge): the kind refused, the status, and no status data, details or text.
+pub fn refusal_data(refused: u8, status_code: u8) -> Vec<u8> {
+    let mut data = vec![refused, status_code];
+    data.extend([0; 1 + 5 + 2]);
+    data
+}
+
+/// Mcoded7: each group of up to seven bytes goes as their high bits in one byte, then their low seven bits.
+pub fn to_mcoded7(bytes: &[u8]) -> Vec<u8> {
+    bytes
+        .chunks(7)
+        .flat_map(|group| {
+            let high = group.iter().enumerate().fold(0, |high, (place, byte)| high | ((byte >> 7) << (6 - place)));
+            std::iter::once(high).chain(group.iter().map(|byte| byte & 127))
+        })
+        .collect()
+}
+
+pub fn from_mcoded7(bytes: &[u8]) -> Vec<u8> {
+    bytes.chunks(8).flat_map(|group| group[1..].iter().enumerate().map(|(place, byte)| byte | (((group[0] >> (6 - place)) & 1) << 7))).collect()
+}
+
 /// One chunk of a property exchange message.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Property {
@@ -212,6 +251,17 @@ mod tests {
         assert!(bytes[1..bytes.len() - 1].iter().all(|byte| *byte < 128));
         assert_eq!(decode(&bytes).unwrap(), sent);
         assert_eq!(identity_of(&sent.data).unwrap(), identity);
+    }
+
+    #[test]
+    fn mcoded7_goes_both_ways() {
+        assert_eq!(to_mcoded7(&[0x80, 0x01, 0xff]), [0x50, 0x00, 0x01, 0x7f]);
+        let bytes: Vec<u8> = (0..=255).collect();
+        for length in [0, 1, 6, 7, 8, 256] {
+            let coded = to_mcoded7(&bytes[..length]);
+            assert!(coded.iter().all(|byte| *byte < 128));
+            assert_eq!(from_mcoded7(&coded), bytes[..length]);
+        }
     }
 
     #[test]

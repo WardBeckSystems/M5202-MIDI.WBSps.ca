@@ -405,7 +405,7 @@ The face: 16 channel lamps (click one: that channel alone), PORT, filter keys NO
 
 ## MIDI 2.0
 
-**Draft. Not tested.** The faces BROWSER, TREE, GENERATOR and ANALYZER of MIDI 2.0 (`web/midi2.ts`) call these paths:
+**Draft.** The faces BROWSER, TREE, GENERATOR and ANALYZER of MIDI 2.0 (`web/midi2.ts`) call these paths:
 
 | Call | What |
 |---|---|
@@ -413,7 +413,14 @@ The face: 16 channel lamps (click one: that channel alone), PORT, filter keys NO
 | `GET /api/midi2/log?since=n` | `{next, rows: [{count, way, text}]}` |
 | `POST /api/midi2` | `{"discover": true}`, `{"control": bool}` or `{"send": "F0 7E … F7"}` (a System Exclusive message in hexadecimal) |
 
-The Rust code that answers these paths is **not in this repository yet**. A Tap built from this repository does not answer them.
+The Audio Tap answers them: `rust/src/midi2_api.rs` (port and paths), `midi2_node.rs` (one device for each module) and
+`midi2.rs` (the MIDI-CI (Capability Inquiry) messages). A device answers discovery, endpoint inquiry, profile inquiry and
+On / Off, and property exchange (`ResourceList` with the JSON Schema of `State`, `DeviceInfo`, `State`, subscriptions), in
+ASCII or Mcoded7. It refuses what it cannot do with a NAK (negative acknowledge), takes a new identifier after a collision,
+and sends Invalidate MUID (MIDI Unique Identifier) when the Tap stops.
+
+The messages are covered by unit tests, and were run once against JUCE `midi_ci` ([XTM issue 259](https://github.com/WardBeckSystems/XTM.WBSps.ca/issues/259)).
+**Not tested:** the ALSA port, another MIDI 2.0 device, CoreMIDI, the Universal MIDI Packet transport (not built).
 
 The MIDI 2.0 profile of this module is also a draft: [midi/README.md](midi/README.md) and [midi/profile.json](midi/profile.json).
 `tools/midi2_profiles.py` of the WBSps.ca workspace generates the two files. Do not edit them by hand. The profile covers the
