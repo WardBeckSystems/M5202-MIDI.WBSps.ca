@@ -26,7 +26,13 @@ pub const OWN: &str = "WBS XTM MIDI";
 
 /// Tells if this Tap opened the port itself (and so it is not a device). Why: the Tap must not discover itself.
 pub fn is_own_port(name: &str) -> bool {
-    name.starts_with(OWN)
+    name.starts_with(OWN) || is_bucket_port(name)
+}
+
+/// Tells if a port is one of bucket MIDI's (buckets.rs), of this Tap or of another: the client "WBS <hexadecimal
+/// identifier>". Why: the layer must never read a bucket's parameter numbers as faders.
+fn is_bucket_port(name: &str) -> bool {
+    name.strip_prefix("WBS ").or_else(|| name.strip_prefix("WBS2 ")).and_then(|rest| rest.split_once(':')).is_some_and(|(identifier, _)| !identifier.is_empty() && identifier.bytes().all(|byte| byte.is_ascii_hexdigit()))
 }
 
 /// The input and output ports found. Why: the worker compares the set and attaches again only on a change.
@@ -142,6 +148,7 @@ mod tests {
     fn own_ports_are_not_devices() {
         assert!(is_own_port("WBS XTM MIDI:WBS XTM MIDI 128:0"));
         assert!(is_own_port("WBS XTM MIDI list"));
+        assert!(is_own_port("WBS 0a1b2c3d:CONSOLE 1 129:0"));
         assert!(!is_own_port("Midi Through:Midi Through Port-0 14:0"));
     }
 

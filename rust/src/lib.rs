@@ -40,6 +40,13 @@
 //! The Tap keeps the settings in midi.json beside the log (WBS_MIDI_FILE sets another path).
 
 pub mod analyzer;
+pub mod bucket_midi;
+pub mod buckets;
+#[cfg(target_os = "linux")]
+mod buckets_alsa;
+pub mod midi2;
+pub mod midi2_api;
+pub mod midi2_node;
 mod conf;
 mod layer;
 pub mod map;
