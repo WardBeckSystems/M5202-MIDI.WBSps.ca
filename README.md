@@ -12,7 +12,7 @@
 
 This module is the **MIDI** (Musical Instrument Digital Interface) part of the Ward-Beck XTM and Audio Tap.
 
-- `web/` holds the faces. They show in the XTM under **LOGIC → MIDI** and **LOGIC → MIDI 2.0**.
+- `web/` holds the faces. They show in the XTM under **NMOS → MIDI** and **NMOS → MIDI 2.0**.
 - `rust/` holds the Tap plugin (crate `wbs-midi`).
 - All the faces have the model number **M5202**. The word at the foot tells them apart.
 
