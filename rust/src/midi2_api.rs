@@ -144,6 +144,13 @@ mod port {
         let _ = sequencer.event_output_direct(&mut event);
     }
 
+    /// Gives each farewell message to `send`. They are taken first: `send` locks the node too, and a `for` over
+    /// `node().farewell()` would keep the node locked until the loop ends.
+    pub(super) fn say_farewell(send: impl FnMut(Vec<u8>)) {
+        let messages = node().farewell();
+        messages.into_iter().for_each(send);
+    }
+
     pub fn run() -> Result<(), String> {
         let fault = |error: alsa::Error| error.to_string();
         let sequencer = Seq::open(None, None, true).map_err(fault)?;
@@ -235,12 +242,36 @@ mod port {
                 say(&sequencer, port, bytes);
             }
             if wbs_common::is_shutting_down() {
-                for bytes in node().farewell() {
-                    say(&sequencer, port, bytes);
-                }
+                say_farewell(|bytes| say(&sequencer, port, bytes));
                 return Ok(());
             }
             std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod tests {
+    use super::*;
+    use std::time::Duration;
+    use wbs_plugin::params::Param;
+
+    /// Why: saying a message notes it in the node, so the node must be free while the farewell is said.
+    /// No port is opened; a locked node shows as a time-out.
+    #[test]
+    fn the_farewell_is_said_with_the_node_free() {
+        node().lay([Param::number("faders", "faders/1/level", "LEVEL", -80.0, 15.0, "dB", 0.5).read("/a", "/b").write("/a", "$v")].into_iter());
+        let expected = node().farewell().len();
+        assert!(expected > 0);
+        let (said, heard) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            port::say_farewell(|bytes| {
+                node().note("OUT", &bytes);
+                let _ = said.send(bytes);
+            });
+        });
+        for _ in 0..expected {
+            heard.recv_timeout(Duration::from_secs(5)).expect("a farewell message");
         }
     }
 }
