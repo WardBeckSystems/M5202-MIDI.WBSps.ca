@@ -76,10 +76,15 @@ pub fn start() {
     if !wbs_common::profile::announce_with(Some("WBS_BUCKET_MIDI_LIVE")) {
         return;
     }
+    // The exit waits for this thread (at most 2 seconds): it says Invalidate MUID (MIDI Unique Identifier) when the Tap
+    // stops, and `std::process::exit` would otherwise end it before it has said so.
+    #[cfg(target_os = "linux")]
+    let hold = wbs_common::exit_hold::hold_exit();
     #[cfg(target_os = "linux")]
     std::thread::Builder::new()
         .name("midi2".into())
-        .spawn(|| {
+        .spawn(move || {
+            let _hold = hold;
             RUNNING.store(true, Ordering::Relaxed);
             if let Err(error) = port::run() {
                 wbs_log::warn("MIDI", &format!("MIDI 2.0 off: {error}"));
