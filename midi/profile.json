@@ -34,7 +34,8 @@
       "resources": [
         "ResourceList",
         "DeviceInfo",
-        "State"
+        "State",
+        "X-Blocks"
       ],
       "parameters": [
         {
@@ -72,6 +73,305 @@
         {
           "path": "midi/out",
           "kind": "text"
+        }
+      ],
+      "blocks": [
+        {
+          "name": "M5202/ports",
+          "label": "MIDI PORTS IN",
+          "role": "input",
+          "parameters": [
+            "midi/in"
+          ]
+        },
+        {
+          "name": "M5202/gate",
+          "label": "LAYER ON, ECHO",
+          "role": "switch",
+          "parameters": [
+            "midi/on",
+            "midi/in"
+          ]
+        },
+        {
+          "name": "M5202/decode",
+          "label": "MAP DECODE",
+          "role": "processor",
+          "parameters": [
+            "midi/map",
+            "midi/bank"
+          ]
+        },
+        {
+          "name": "M5202/console",
+          "label": "FADERS BUCKET",
+          "role": "processor",
+          "parameters": []
+        },
+        {
+          "name": "M5202/watch",
+          "label": "CONSOLE CHANGES",
+          "role": "detector",
+          "parameters": []
+        },
+        {
+          "name": "M5202/encode",
+          "label": "MAP ENCODE",
+          "role": "processor",
+          "parameters": [
+            "midi/map",
+            "midi/bank"
+          ]
+        },
+        {
+          "name": "M5202/outputs",
+          "label": "MIDI PORTS OUT",
+          "role": "output",
+          "parameters": [
+            "midi/on",
+            "midi/out"
+          ]
+        },
+        {
+          "name": "M5202/registry",
+          "label": "PARAMETER REGISTRY",
+          "role": "store",
+          "parameters": []
+        },
+        {
+          "name": "M5202/bucket",
+          "label": "BUCKET MIDI NODE",
+          "role": "processor",
+          "parameters": []
+        },
+        {
+          "name": "M5202/peers",
+          "label": "OTHER TAPS",
+          "role": "output",
+          "parameters": []
+        },
+        {
+          "name": "M5202-ANALYZER/ports",
+          "label": "EVERY PORT",
+          "role": "input",
+          "parameters": []
+        },
+        {
+          "name": "M5202-ANALYZER/record",
+          "label": "RECORD AND COUNT",
+          "role": "meter",
+          "parameters": []
+        },
+        {
+          "name": "M5202-ANALYZER/ring",
+          "label": "ROW RING",
+          "role": "store",
+          "parameters": [
+            "midi/analyzer/pause",
+            "midi/analyzer/clear"
+          ]
+        },
+        {
+          "name": "M5202-ANALYZER/filter",
+          "label": "FILTER",
+          "role": "filter",
+          "parameters": []
+        },
+        {
+          "name": "M5202-ANALYZER/face",
+          "label": "GET ANALYZER",
+          "role": "output",
+          "parameters": []
+        },
+        {
+          "name": "M5202-MIDI-2/port",
+          "label": "MIDI 2.0 PORT IN",
+          "role": "input",
+          "parameters": []
+        },
+        {
+          "name": "M5202-MIDI-2/decode",
+          "label": "ENVELOPE DECODE",
+          "role": "processor",
+          "parameters": []
+        },
+        {
+          "name": "M5202-MIDI-2/node",
+          "label": "MODULE DEVICES",
+          "role": "processor",
+          "parameters": []
+        },
+        {
+          "name": "M5202-MIDI-2/access",
+          "label": "CONTROL AND PROFILE",
+          "role": "switch",
+          "parameters": []
+        },
+        {
+          "name": "M5202-MIDI-2/registry",
+          "label": "PARAMETER REGISTRY",
+          "role": "store",
+          "parameters": []
+        },
+        {
+          "name": "M5202-MIDI-2/generator",
+          "label": "GENERATOR, DISCOVER",
+          "role": "generator",
+          "parameters": []
+        },
+        {
+          "name": "M5202-MIDI-2/out",
+          "label": "MIDI 2.0 PORT OUT",
+          "role": "output",
+          "parameters": []
+        },
+        {
+          "name": "M5202-MIDI-2/face",
+          "label": "BROWSER AND LOG",
+          "role": "output",
+          "parameters": []
+        }
+      ],
+      "connections": [
+        {
+          "source": "M5202/ports",
+          "destination": "M5202/gate",
+          "control": false
+        },
+        {
+          "source": "M5202/gate",
+          "destination": "M5202/decode",
+          "control": false
+        },
+        {
+          "source": "M5202/decode",
+          "destination": "M5202/console",
+          "control": false
+        },
+        {
+          "source": "M5202/console",
+          "destination": "M5202/watch",
+          "control": false
+        },
+        {
+          "source": "M5202/watch",
+          "destination": "M5202/encode",
+          "control": false
+        },
+        {
+          "source": "M5202/encode",
+          "destination": "M5202/outputs",
+          "control": false
+        },
+        {
+          "source": "M5202/registry",
+          "destination": "M5202/bucket",
+          "control": false
+        },
+        {
+          "source": "M5202/bucket",
+          "destination": "M5202/peers",
+          "control": false
+        },
+        {
+          "source": "M5202/peers",
+          "destination": "M5202/bucket",
+          "control": false
+        },
+        {
+          "source": "M5202/decode",
+          "destination": "M5202/outputs",
+          "control": true
+        },
+        {
+          "source": "M5202/bucket",
+          "destination": "M5202/registry",
+          "control": true
+        },
+        {
+          "source": "M5202-ANALYZER/ports",
+          "destination": "M5202-ANALYZER/record",
+          "control": false
+        },
+        {
+          "source": "M5202-ANALYZER/record",
+          "destination": "M5202-ANALYZER/ring",
+          "control": false
+        },
+        {
+          "source": "M5202-ANALYZER/ring",
+          "destination": "M5202-ANALYZER/filter",
+          "control": false
+        },
+        {
+          "source": "M5202-ANALYZER/filter",
+          "destination": "M5202-ANALYZER/face",
+          "control": false
+        },
+        {
+          "source": "M5202/outputs",
+          "destination": "M5202-ANALYZER/record",
+          "control": false
+        },
+        {
+          "source": "M5202-ANALYZER/face",
+          "destination": "M5202-ANALYZER/ports",
+          "control": true
+        },
+        {
+          "source": "M5202-MIDI-2/port",
+          "destination": "M5202-MIDI-2/decode",
+          "control": false
+        },
+        {
+          "source": "M5202-MIDI-2/decode",
+          "destination": "M5202-MIDI-2/node",
+          "control": false
+        },
+        {
+          "source": "M5202-MIDI-2/node",
+          "destination": "M5202-MIDI-2/access",
+          "control": false
+        },
+        {
+          "source": "M5202-MIDI-2/access",
+          "destination": "M5202-MIDI-2/registry",
+          "control": false
+        },
+        {
+          "source": "M5202-MIDI-2/registry",
+          "destination": "M5202-MIDI-2/node",
+          "control": false
+        },
+        {
+          "source": "M5202-MIDI-2/node",
+          "destination": "M5202-MIDI-2/out",
+          "control": false
+        },
+        {
+          "source": "M5202-MIDI-2/generator",
+          "destination": "M5202-MIDI-2/out",
+          "control": false
+        },
+        {
+          "source": "M5202-MIDI-2/node",
+          "destination": "M5202-MIDI-2/face",
+          "control": false
+        },
+        {
+          "source": "M5202-MIDI-2/port",
+          "destination": "M5202-MIDI-2/face",
+          "control": false
+        },
+        {
+          "source": "M5202-MIDI-2/out",
+          "destination": "M5202-MIDI-2/face",
+          "control": false
+        },
+        {
+          "source": "M5202-MIDI-2/generator",
+          "destination": "M5202-MIDI-2/node",
+          "control": true
         }
       ]
     }

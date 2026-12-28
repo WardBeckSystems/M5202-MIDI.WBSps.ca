@@ -9,6 +9,7 @@ use crate::buckets::{layout, Channel};
 use crate::midi2::{self, kind, Envelope, Identity, EVERYONE};
 use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
+use wbs_plugin::blocks::Graph;
 use wbs_plugin::params::Param;
 
 /// The development manufacturer identifier (not registered).
@@ -42,6 +43,8 @@ pub struct Node {
     pub devices: BTreeMap<u32, Channel>,
     pub heard: BTreeMap<u32, Heard>,
     values: HashMap<String, Value>,
+    /// the blocks and connections of the devices (wbs_plugin::blocks)
+    graph: Graph,
     /// our devices whose profile is switched off: they set nothing
     disabled: HashSet<u32>,
     /// our device → the devices that follow it
@@ -76,11 +79,13 @@ fn profile_of(channel: &Channel) -> [u8; 5] {
 
 impl Node {
     pub fn new(tap: String) -> Node {
-        Node { tap, devices: BTreeMap::new(), heard: BTreeMap::new(), values: HashMap::new(), disabled: HashSet::new(), subscribers: HashMap::new(), following: HashMap::new(), parts: HashMap::new(), log: VecDeque::new(), logged: 0 }
+        Node { tap, devices: BTreeMap::new(), heard: BTreeMap::new(), values: HashMap::new(), graph: Graph::default(), disabled: HashSet::new(), subscribers: HashMap::new(), following: HashMap::new(), parts: HashMap::new(), log: VecDeque::new(), logged: 0 }
     }
 
     pub fn lay(&mut self, parameters: impl Iterator<Item = Param>) {
-        self.devices = layout(parameters).into_iter().map(|channel| (unique_of(&self.tap, channel.bucket, &channel.module), channel)).collect();
+        let parameters: Vec<Param> = parameters.collect();
+        self.graph = wbs_plugin::blocks::graph(parameters.iter());
+        self.devices = layout(parameters.into_iter()).into_iter().map(|channel| (unique_of(&self.tap, channel.bucket, &channel.module), channel)).collect();
     }
 
     pub fn note(&mut self, way: &str, bytes: &[u8]) {
@@ -124,12 +129,30 @@ impl Node {
         out
     }
 
+    /// The resource "X-Blocks" of one channel: its processing blocks with their parameters, and each connection that
+    /// starts or ends at one of them. The names are those of the AES70 device's blocks.
+    fn blocks_of(&self, channel: &Channel) -> Vec<u8> {
+        let held: HashSet<&str> = channel.parameters.iter().map(|parameter| parameter.path.as_str()).collect();
+        // the whole of each device that has a parameter on this channel
+        let places: HashSet<usize> = self.graph.devices.iter().filter(|device| device.blocks.iter().any(|&place| self.graph.blocks[place].parameters.iter().any(|path| held.contains(path.as_str())))).flat_map(|device| device.blocks.iter().copied()).collect();
+        let blocks: Vec<Value> = self.graph.blocks.iter().enumerate().filter(|(place, _)| places.contains(place)).map(|(_, block)| json!({"name": block.name, "label": block.label, "role": block.role, "parameters": block.parameters})).collect();
+        let connections: Vec<Value> = self
+            .graph
+            .links
+            .iter()
+            .filter(|link| places.contains(&link.source) || places.contains(&link.destination))
+            .map(|link| json!({"source": self.graph.blocks[link.source].name, "destination": self.graph.blocks[link.destination].name, "control": link.control}))
+            .collect();
+        midi2::plain(&json!({"blocks": blocks, "connections": connections}).to_string())
+    }
+
     /// The answer of one of our devices to a Get.
     fn get(&self, channel: &Channel, resource: &str) -> (u32, Vec<u8>) {
         let body = match resource {
-            "ResourceList" => json!([{"resource": "DeviceInfo"}, {"resource": "State", "canSubscribe": true, "canSet": "partial"}]).to_string().into_bytes(),
+            "ResourceList" => json!([{"resource": "DeviceInfo"}, {"resource": "State", "canSubscribe": true, "canSet": "partial"}, {"resource": "X-Blocks"}]).to_string().into_bytes(),
             "DeviceInfo" => midi2::plain(&json!({"manufacturer": "Ward-Beck Systems", "family": channel.bucket, "model": channel.module, "version": format!("{:08x}", channel.signature)}).to_string()),
             "State" => self.state(channel),
+            "X-Blocks" => self.blocks_of(channel),
             _ => return (404, Vec::new()),
         };
         (200, body)

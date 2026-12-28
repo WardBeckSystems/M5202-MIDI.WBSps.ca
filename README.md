@@ -1,5 +1,83 @@
 # MIDI · WBSps.ca
 
+<!-- made:blocks -->
+## Block diagrams
+
+Solid lines: audio or data. Dotted lines: side chain or control. What each block does: [BLOCKS.md](BLOCKS.md).
+
+### M5202 MIDI layer (and bucket MIDI)
+
+```mermaid
+flowchart LR
+    M5202__ports(["MIDI PORTS IN"])
+    M5202__gate{{"LAYER ON, ECHO"}}
+    M5202__decode["MAP DECODE"]
+    M5202__console["FADERS BUCKET"]
+    M5202__watch>"CONSOLE CHANGES"]
+    M5202__encode["MAP ENCODE"]
+    M5202__outputs(["MIDI PORTS OUT"])
+    M5202__registry[("PARAMETER REGISTRY")]
+    M5202__bucket["BUCKET MIDI NODE"]
+    M5202__peers(["OTHER TAPS"])
+    M5202__ports --> M5202__gate
+    M5202__gate --> M5202__decode
+    M5202__decode --> M5202__console
+    M5202__console --> M5202__watch
+    M5202__watch --> M5202__encode
+    M5202__encode --> M5202__outputs
+    M5202__registry --> M5202__bucket
+    M5202__bucket --> M5202__peers
+    M5202__peers --> M5202__bucket
+    M5202__decode -.-> M5202__outputs
+    M5202__bucket -.-> M5202__registry
+```
+
+### M5202-ANALYZER MIDI Analyzer
+
+```mermaid
+flowchart LR
+    M5202_ANALYZER__ports(["EVERY PORT"])
+    M5202_ANALYZER__record>"RECORD AND COUNT"]
+    M5202_ANALYZER__ring[("ROW RING")]
+    M5202_ANALYZER__filter["FILTER"]
+    M5202_ANALYZER__face(["GET ANALYZER"])
+    M5202_ANALYZER__ports --> M5202_ANALYZER__record
+    M5202_ANALYZER__record --> M5202_ANALYZER__ring
+    M5202_ANALYZER__ring --> M5202_ANALYZER__filter
+    M5202_ANALYZER__filter --> M5202_ANALYZER__face
+    M5202__outputs --> M5202_ANALYZER__record
+    M5202_ANALYZER__face -.-> M5202_ANALYZER__ports
+    M5202__outputs["M5202 · MIDI PORTS OUT"]:::outside
+    classDef outside stroke-dasharray: 4 4
+```
+
+### M5202-MIDI-2 MIDI 2.0 Browser, Tree and Generator
+
+```mermaid
+flowchart LR
+    M5202_MIDI_2__port(["MIDI 2.0 PORT IN"])
+    M5202_MIDI_2__decode["ENVELOPE DECODE"]
+    M5202_MIDI_2__node["MODULE DEVICES"]
+    M5202_MIDI_2__access{{"CONTROL AND PROFILE"}}
+    M5202_MIDI_2__registry[("PARAMETER REGISTRY")]
+    M5202_MIDI_2__generator(["GENERATOR, DISCOVER"])
+    M5202_MIDI_2__out(["MIDI 2.0 PORT OUT"])
+    M5202_MIDI_2__face(["BROWSER AND LOG"])
+    M5202_MIDI_2__port --> M5202_MIDI_2__decode
+    M5202_MIDI_2__decode --> M5202_MIDI_2__node
+    M5202_MIDI_2__node --> M5202_MIDI_2__access
+    M5202_MIDI_2__access --> M5202_MIDI_2__registry
+    M5202_MIDI_2__registry --> M5202_MIDI_2__node
+    M5202_MIDI_2__node --> M5202_MIDI_2__out
+    M5202_MIDI_2__generator --> M5202_MIDI_2__out
+    M5202_MIDI_2__node --> M5202_MIDI_2__face
+    M5202_MIDI_2__port --> M5202_MIDI_2__face
+    M5202_MIDI_2__out --> M5202_MIDI_2__face
+    M5202_MIDI_2__generator -.-> M5202_MIDI_2__node
+```
+
+<!-- /made:blocks -->
+
 <!-- made:top -->
 | Module | What it does | Live module | Archive document | Core code |
 |---|---|---|---|---|
