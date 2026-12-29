@@ -1,7 +1,7 @@
 // Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
 //! The Tap's MIDI (Musical Instrument Digital Interface) 2.0 devices: one for each module of each bucket, named by bucket identifier and module identifier,
 //! all behind one port. A device answers discovery, profiles and property exchange (`ResourceList`, `DeviceInfo`,
-//! `State`). It follows the `State` of an identical module of another Tap: same bucket, module and parameters.
+//! `State`, and `X-Blocks`: its processing blocks and their connections). It follows the `State` of an identical module of another Tap: same bucket, module and parameters.
 //!
 //! No start-up swap and no loop: only changes (notifications) are applied, and a value held already is left alone.
 
@@ -9,13 +9,14 @@ use crate::buckets::{layout, Channel};
 use crate::midi2::{self, kind, Envelope, Identity, EVERYONE};
 use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
+use wbs_plugin::blocks::Graph;
 use wbs_plugin::params::{Kind, Param};
 
 /// A number's range at least this wide is one that the Tap did not declare.
 const UNDECLARED: f64 = 1e9;
 /// Our manufacturer System Exclusive identifier, as the three bytes of MIDI-CI (MIDI Capability Inquiry). A one-byte
 /// identifier is followed by two zeros; a registered three-byte one starts with 00. Why: this is the one place to change
-/// when the registered identifier is supplied (XTM#259). Until then: 7D, the development identifier (not registered).
+/// when the registered identifier is supplied (WardBeckSystems/XTM.WBSps.ca#259). Until then: 7D, the development identifier (not registered).
 pub const MANUFACTURER_IDENTIFIER: [u8; 3] = [0x7d, 0x00, 0x00];
 /// The identifier as the number that an identity carries (7 bits a byte, the first byte lowest).
 const MANUFACTURER: u32 = MANUFACTURER_IDENTIFIER[0] as u32 | (MANUFACTURER_IDENTIFIER[1] as u32) << 7 | (MANUFACTURER_IDENTIFIER[2] as u32) << 14;
@@ -50,6 +51,8 @@ pub struct Node {
     values: HashMap<String, Value>,
     /// how often a module's device took a new identifier after a collision
     renamed: HashMap<(&'static str, String), usize>,
+    /// the blocks and connections of the devices (wbs_plugin::blocks)
+    graph: Graph,
     /// our devices whose profile is switched off: they set nothing
     disabled: HashSet<u32>,
     /// our device → the devices that follow it
@@ -122,11 +125,13 @@ fn profile_of(channel: &Channel) -> [u8; 5] {
 
 impl Node {
     pub fn new(tap: String) -> Node {
-        Node { tap, devices: BTreeMap::new(), heard: BTreeMap::new(), values: HashMap::new(), renamed: HashMap::new(), disabled: HashSet::new(), subscribers: HashMap::new(), following: HashMap::new(), parts: HashMap::new(), log: VecDeque::new(), logged: 0 }
+        Node { tap, devices: BTreeMap::new(), heard: BTreeMap::new(), values: HashMap::new(), renamed: HashMap::new(), graph: Graph::default(), disabled: HashSet::new(), subscribers: HashMap::new(), following: HashMap::new(), parts: HashMap::new(), log: VecDeque::new(), logged: 0 }
     }
 
     pub fn lay(&mut self, parameters: impl Iterator<Item = Param>) {
-        self.devices = layout(parameters).into_iter().map(|channel| (self.identifier_of(&channel), channel)).collect();
+        let parameters: Vec<Param> = parameters.collect();
+        self.graph = wbs_plugin::blocks::graph(parameters.iter());
+        self.devices = layout(parameters.into_iter()).into_iter().map(|channel| (self.identifier_of(&channel), channel)).collect();
     }
 
     fn identifier_of(&self, channel: &Channel) -> u32 {
@@ -211,15 +216,33 @@ impl Node {
         out
     }
 
+    /// The resource "X-Blocks" of one channel: its processing blocks with their parameters, and each connection that
+    /// starts or ends at one of them. The names are those of the AES70 device's blocks.
+    fn blocks_of(&self, channel: &Channel) -> Vec<u8> {
+        let held: HashSet<&str> = channel.parameters.iter().map(|parameter| parameter.path.as_str()).collect();
+        // the whole of each device that has a parameter on this channel
+        let places: HashSet<usize> = self.graph.devices.iter().filter(|device| device.blocks.iter().any(|&place| self.graph.blocks[place].parameters.iter().any(|path| held.contains(path.as_str())))).flat_map(|device| device.blocks.iter().copied()).collect();
+        let blocks: Vec<Value> = self.graph.blocks.iter().enumerate().filter(|(place, _)| places.contains(place)).map(|(_, block)| json!({"name": block.name, "label": block.label, "role": block.role, "parameters": block.parameters})).collect();
+        let connections: Vec<Value> = self
+            .graph
+            .links
+            .iter()
+            .filter(|link| places.contains(&link.source) || places.contains(&link.destination))
+            .map(|link| json!({"source": self.graph.blocks[link.source].name, "destination": self.graph.blocks[link.destination].name, "control": link.control}))
+            .collect();
+        midi2::plain(&json!({"blocks": blocks, "connections": connections}).to_string())
+    }
+
     /// The answer of one of our devices to a Get: the reply's header and data, in the encoding asked for.
     fn get(&self, channel: &Channel, resource: &str, encoding: &str) -> (Value, Vec<u8>) {
         if !matches!(encoding, "ASCII" | "Mcoded7") {
             return (json!({"status": 415}), Vec::new());
         }
         let body = match resource {
-            "ResourceList" => midi2::plain(&json!([{"resource": "DeviceInfo", "encodings": ["ASCII", "Mcoded7"]}, {"resource": "State", "canSubscribe": true, "canSet": "partial", "encodings": ["ASCII", "Mcoded7"], "schema": schema_of(channel)}]).to_string()),
+            "ResourceList" => midi2::plain(&json!([{"resource": "DeviceInfo", "encodings": ["ASCII", "Mcoded7"]}, {"resource": "State", "canSubscribe": true, "canSet": "partial", "encodings": ["ASCII", "Mcoded7"], "schema": schema_of(channel)}, {"resource": "X-Blocks", "encodings": ["ASCII", "Mcoded7"]}]).to_string()),
             "DeviceInfo" => midi2::plain(&json!({"manufacturer": "Ward-Beck Systems", "family": channel.bucket, "model": channel.module, "version": format!("{:08x}", channel.signature)}).to_string()),
             "State" => self.state(channel),
+            "X-Blocks" => self.blocks_of(channel),
             _ => return (json!({"status": 404}), Vec::new()),
         };
         if encoding == "Mcoded7" {
@@ -421,7 +444,7 @@ impl Node {
 mod tests {
     use super::*;
 
-    /// Why: the identifier is one constant; what carries it must follow it (XTM#259).
+    /// Why: the identifier is one constant; what carries it must follow it (WardBeckSystems/XTM.WBSps.ca#259).
     #[test]
     fn the_manufacturer_identifier_is_carried_as_the_constant_gives_it() {
         assert_eq!(midi2::split(MANUFACTURER, 3), MANUFACTURER_IDENTIFIER.to_vec());
@@ -539,6 +562,19 @@ mod tests {
         let list: Value = serde_json::from_slice(&body).unwrap();
         let level = &list[1]["schema"]["properties"]["parameters"]["properties"]["faders/1/level"];
         assert_eq!((level["type"].as_str(), level["minimum"].as_f64(), level["maximum"].as_f64(), level["multipleOf"].as_f64()), (Some("number"), Some(-80.0), Some(15.0), Some(0.5)));
+    }
+
+    #[test]
+    fn the_blocks_of_a_module_are_listed_and_served_in_both_encodings() {
+        wbs_plugin::blocks::declare(r#"{"format": 1, "devices": [{"device": "T1", "title": "Test", "blocks": [{"id": "level", "label": "LEVEL", "role": "gain", "parameters": ["faders/N/level"]}], "connections": []}]}"#);
+        let only = node("aaaa");
+        let channel = only.devices.values().next().unwrap();
+        let (_, body) = only.get(channel, "ResourceList", "ASCII");
+        assert_eq!(serde_json::from_slice::<Value>(&body).unwrap()[2]["resource"], "X-Blocks");
+        let (_, plain) = only.get(channel, "X-Blocks", "ASCII");
+        let (_, packed) = only.get(channel, "X-Blocks", "Mcoded7");
+        assert_eq!(midi2::from_mcoded7(&packed), plain);
+        assert!(serde_json::from_slice::<Value>(&plain).unwrap()["blocks"][0]["name"].as_str().unwrap().starts_with("T1/level"));
     }
 
     #[test]

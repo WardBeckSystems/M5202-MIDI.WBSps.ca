@@ -1,0 +1,336 @@
+{
+ "format": 1,
+ "devices": [
+  {
+   "device": "M5202",
+   "title": "MIDI layer (and bucket MIDI)",
+   "plugin": "midi",
+   "source": [
+    "rust/src/lib.rs",
+    "rust/src/plugin.rs",
+    "rust/src/configuration.rs",
+    "rust/src/worker.rs",
+    "rust/src/ports.rs",
+    "rust/src/layer.rs",
+    "rust/src/map.rs",
+    "rust/src/wire.rs",
+    "rust/src/bucket_midi.rs",
+    "rust/src/buckets.rs",
+    "rust/src/buckets_alsa.rs",
+    "web/index.ts"
+   ],
+   "blocks": [
+    {
+     "id": "ports",
+     "label": "MIDI PORTS IN",
+     "role": "input",
+     "does": "Hot-plugged ports and the virtual 'WBS XTM MIDI' input (not Windows); rescans back off 250 ms to 5 s, 2 s to 60 s with no subsystem",
+     "parameters": [
+      "midi/in"
+     ]
+    },
+    {
+     "id": "gate",
+     "label": "LAYER ON, ECHO",
+     "role": "switch",
+     "does": "Drops input when the layer is off or the port not chosen, and its own bytes heard back within 250 ms",
+     "parameters": [
+      "midi/on",
+      "midi/in"
+     ]
+    },
+    {
+     "id": "decode",
+     "label": "MAP DECODE",
+     "role": "processor",
+     "does": "WBS CC (16 channels from BANK) or Mackie HUI (8 strips, 14-bit faders, ping answered); BANK 1-121 of 128 channels",
+     "parameters": [
+      "midi/map",
+      "midi/bank"
+     ]
+    },
+    {
+     "id": "console",
+     "label": "FADERS BUCKET",
+     "role": "processor",
+     "does": "POST /api/faders in process; the value the console took is remembered so it is not sent back"
+    },
+    {
+     "id": "watch",
+     "label": "CONSOLE CHANGES",
+     "role": "detector",
+     "does": "Reads GET /api/faders every 100 ms while on; the first read only learns"
+    },
+    {
+     "id": "encode",
+     "label": "MAP ENCODE",
+     "role": "processor",
+     "does": "Change to CC or HUI bytes inside the bank window; HUI fader touched, released after 400 ms",
+     "parameters": [
+      "midi/map",
+      "midi/bank"
+     ]
+    },
+    {
+     "id": "outputs",
+     "label": "MIDI PORTS OUT",
+     "role": "output",
+     "does": "The virtual 'WBS XTM MIDI' output and the chosen port; also a send by hand (POST /api/midi)",
+     "parameters": [
+      "midi/on",
+      "midi/out"
+     ]
+    },
+    {
+     "id": "registry",
+     "label": "PARAMETER REGISTRY",
+     "role": "store",
+     "does": "Served parameters and their changes, read every 200 ms by bucket MIDI"
+    },
+    {
+     "id": "bucket",
+     "label": "BUCKET MIDI NODE",
+     "role": "processor",
+     "does": "One channel per module, 16 per device, parameters as 14-bit NRPN, text as System Exclusive; applies only a peer's later changes (own echo held 3 s)"
+    },
+    {
+     "id": "peers",
+     "label": "OTHER TAPS",
+     "role": "output",
+     "does": "Linux ALSA client 'WBS <identifier>' joined to same-named ports; 20 ms tick, at most 128 events, state repeated when idle"
+    }
+   ],
+   "connections": [
+    [
+     "ports",
+     "gate"
+    ],
+    [
+     "gate",
+     "decode"
+    ],
+    [
+     "decode",
+     "console"
+    ],
+    [
+     "console",
+     "watch"
+    ],
+    [
+     "watch",
+     "encode"
+    ],
+    [
+     "encode",
+     "outputs"
+    ],
+    [
+     "registry",
+     "bucket"
+    ],
+    [
+     "bucket",
+     "peers"
+    ],
+    [
+     "peers",
+     "bucket"
+    ],
+    [
+     "decode",
+     "outputs",
+     "control"
+    ],
+    [
+     "bucket",
+     "registry",
+     "control"
+    ]
+   ]
+  },
+  {
+   "device": "M5202-ANALYZER",
+   "title": "MIDI Analyzer",
+   "plugin": "midi",
+   "source": [
+    "rust/src/analyzer.rs",
+    "rust/src/lib.rs",
+    "rust/src/worker.rs",
+    "rust/src/layer.rs",
+    "web/index.ts"
+   ],
+   "blocks": [
+    {
+     "id": "ports",
+     "label": "EVERY PORT",
+     "role": "input",
+     "does": "Every input is attached while the analyzer was asked within 10 s"
+    },
+    {
+     "id": "record",
+     "label": "RECORD AND COUNT",
+     "role": "meter",
+     "does": "Each message in and out with what the Tap did; per port rate, clock, sensing, 16 channel counts, stuck notes (also while paused)"
+    },
+    {
+     "id": "ring",
+     "label": "ROW RING",
+     "role": "store",
+     "does": "At most 60000 rows and 5 minutes",
+     "parameters": [
+      "midi/analyzer/pause",
+      "midi/analyzer/clear"
+     ]
+    },
+    {
+     "id": "filter",
+     "label": "FILTER",
+     "role": "filter",
+     "does": "Port, channel 0-16 and kinds note, cc, pb, pc, sysex, clock, other"
+    },
+    {
+     "id": "face",
+     "label": "GET ANALYZER",
+     "role": "output",
+     "does": "GET /api/midi/analyzer?since= gives the newest 400 matching rows, port counts and lamps"
+    }
+   ],
+   "connections": [
+    [
+     "ports",
+     "record"
+    ],
+    [
+     "record",
+     "ring"
+    ],
+    [
+     "ring",
+     "filter"
+    ],
+    [
+     "filter",
+     "face"
+    ],
+    [
+     "M5202:outputs",
+     "record"
+    ],
+    [
+     "face",
+     "ports",
+     "control"
+    ]
+   ]
+  },
+  {
+   "device": "M5202-MIDI-2",
+   "title": "MIDI 2.0 Browser, Tree and Generator",
+   "plugin": "midi",
+   "source": [
+    "rust/src/midi2_api.rs",
+    "rust/src/midi2_node.rs",
+    "rust/src/midi2.rs",
+    "web/midi2.ts"
+   ],
+   "blocks": [
+    {
+     "id": "port",
+     "label": "MIDI 2.0 PORT IN",
+     "role": "input",
+     "does": "Linux ALSA client 'WBS2 <identifier>'; other Taps joined every 2 s, other devices after DISCOVER; long System Exclusive gathered"
+    },
+    {
+     "id": "decode",
+     "label": "ENVELOPE DECODE",
+     "role": "processor",
+     "does": "Discovery, profile inquiry and on/off, property get, set and subscription"
+    },
+    {
+     "id": "node",
+     "label": "MODULE DEVICES",
+     "role": "processor",
+     "does": "One MIDI 2.0 device per module of each bucket: ResourceList, DeviceInfo, State; follows an identical module of another Tap"
+    },
+    {
+     "id": "access",
+     "label": "CONTROL AND PROFILE",
+     "role": "switch",
+     "does": "Sets only while CONTROL is on (POST /api/midi2) and the module's profile is enabled"
+    },
+    {
+     "id": "registry",
+     "label": "PARAMETER REGISTRY",
+     "role": "store",
+     "does": "Sets go to the registry; its changes are read every 200 ms and notified to subscribers"
+    },
+    {
+     "id": "generator",
+     "label": "GENERATOR, DISCOVER",
+     "role": "generator",
+     "does": "A typed F0 … F7 message, or a discovery inquiry (also every 10 s)"
+    },
+    {
+     "id": "out",
+     "label": "MIDI 2.0 PORT OUT",
+     "role": "output",
+     "does": "At most 32 messages each 20 ms tick"
+    },
+    {
+     "id": "face",
+     "label": "BROWSER AND LOG",
+     "role": "output",
+     "does": "GET /api/midi2 lists own and heard devices; /api/midi2/log keeps 500 lines"
+    }
+   ],
+   "connections": [
+    [
+     "port",
+     "decode"
+    ],
+    [
+     "decode",
+     "node"
+    ],
+    [
+     "node",
+     "access"
+    ],
+    [
+     "access",
+     "registry"
+    ],
+    [
+     "registry",
+     "node"
+    ],
+    [
+     "node",
+     "out"
+    ],
+    [
+     "generator",
+     "out"
+    ],
+    [
+     "node",
+     "face"
+    ],
+    [
+     "port",
+     "face"
+    ],
+    [
+     "out",
+     "face"
+    ],
+    [
+     "generator",
+     "node",
+     "control"
+    ]
+   ]
+  }
+ ]
+}

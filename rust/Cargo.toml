@@ -11,13 +11,14 @@ build = "build.rs"
 [lib]
 name = "wbs_midi"
 
-# The shared crates come from Ward-Beck-Module-Core by tag, so that a clone of this repository builds alone; the
-# Audio Tap patches that address to its core/ folder (WardBeckSystems/Ward-Beck-Audio-Tap#101).
+# The shared crates come from Ward-Beck-Module-Core at one revision (the block model is newer than its last tag),
+# so that a clone of this repository builds alone; the Audio Tap patches that address to its core/ folder
+# (WardBeckSystems/Ward-Beck-Audio-Tap#101).
 [dependencies]
 serde_json = { version = "1", features = ["preserve_order"] }
-wbs-common = { git = "https://github.com/WardBeckSystems/Ward-Beck-Module-Core", tag = "v1.0.0" }
-wbs-log = { git = "https://github.com/WardBeckSystems/Ward-Beck-Module-Core", tag = "v1.0.0" }
-wbs-plugin = { git = "https://github.com/WardBeckSystems/Ward-Beck-Module-Core", tag = "v1.0.0" }
+wbs-common = { git = "https://github.com/WardBeckSystems/Ward-Beck-Module-Core", rev = "1639b6374915955e198635035673b2530de53d3d" }
+wbs-log = { git = "https://github.com/WardBeckSystems/Ward-Beck-Module-Core", rev = "1639b6374915955e198635035673b2530de53d3d" }
+wbs-plugin = { git = "https://github.com/WardBeckSystems/Ward-Beck-Module-Core", rev = "1639b6374915955e198635035673b2530de53d3d" }
 # the ports: ALSA on Linux, CoreMIDI on macOS, WinMM on Windows
 midir = "0.11"
 
@@ -25,4 +26,4 @@ midir = "0.11"
 alsa = "0.11"
 
 [build-dependencies]
-wbs-plugin-build = { git = "https://github.com/WardBeckSystems/Ward-Beck-Module-Core", tag = "v1.0.0" }
+wbs-plugin-build = { git = "https://github.com/WardBeckSystems/Ward-Beck-Module-Core", rev = "1639b6374915955e198635035673b2530de53d3d" }
