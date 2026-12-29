@@ -12,7 +12,7 @@ build = "build.rs"
 name = "wbs_midi"
 
 # The shared crates come from Ward-Beck-Module-Core at one revision (the block model is newer than its last tag),
-# so that a clone of this repository builds alone; the Audio Tap patches that address to its core/ folder
+# so that a clone of this repository builds alone; the Audio Tap patches that address to its SUB MODULE - core/ folder
 # (WardBeckSystems/Ward-Beck-Audio-Tap#101).
 [dependencies]
 serde_json = { version = "1", features = ["preserve_order"] }

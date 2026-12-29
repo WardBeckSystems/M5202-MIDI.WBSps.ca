@@ -1,5 +1,5 @@
 /*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
-/* MIDI in CONTROL (MIDI.WBSps.ca/web): the MIDI module (the TAP's layer: its rows, map and last lines) and the MIDI
+/* MIDI in CONTROL (SUB MODULE - MIDI.WBSps.ca/web): the MIDI module (the TAP's layer: its rows, map and last lines) and the MIDI
    ANALYZER beside it (lamps, filter keys, the decoded messages on the paper strip the SNMP tree uses), theme tokens */
 .midi-bay { display: flex; flex: none; }
 .routing-unit .midi-bay { display: contents; }

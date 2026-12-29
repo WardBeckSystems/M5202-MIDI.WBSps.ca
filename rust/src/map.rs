@@ -40,7 +40,7 @@ pub const SENSITIVITY_MINIMUM: f64 = -20.0;
 /// The top of SENS (sensitivity), in decibels. Why: CC 127 is this gain.
 pub const SENSITIVITY_MAXIMUM: f64 = 20.0;
 
-/// The P&G fader's taper (Faders.WBSps.ca/web/faders.ts FADER_TAPER). Why: a motor fader must travel as the cap does.
+/// The P&G fader's taper (SUB MODULE - Faders.WBSps.ca/web/faders.ts FADER_TAPER). Why: a motor fader must travel as the cap does.
 const TAPER: [(f64, f64); 11] = [
     (FADER_MAXIMUM, 1.0), (10.0, 0.8784), (5.0, 0.7621), (0.0, 0.6315), (-5.0, 0.517), (-15.0, 0.3918), (-25.0, 0.2683),
     (-35.0, 0.1556), (-45.0, 0.1002), (-55.0, 0.0465), (FADER_OFF, 0.0),
