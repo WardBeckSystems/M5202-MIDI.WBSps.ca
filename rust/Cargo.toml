@@ -2,7 +2,7 @@
 [package]
 name = "wbs-midi"
 description = "MIDI: the XTM's MIDI layer in the Tap (WBS CC and Mackie HUI to and from the FADERS bucket, its own WBS XTM MIDI ports) and the MIDI ANALYZER"
-version = "26.12.22"
+version = "26.12.30"
 edition = "2021"
 license = "Apache-2.0"
 publish = false
