@@ -180,7 +180,7 @@ fn send_by_hand(send_request: &Value) -> Result<Value, String> {
 ///
 /// Why: the analyzer face polls it. While it is watched, the worker attaches each input.
 pub fn analyzer_status(query: &str) -> Value {
-    let since = wbs_plugin::reply::qs_first(query, "since").and_then(|text| text.parse::<u64>().ok());
+    let since = wbs_plugin::reply::query_value(query, "since").and_then(|text| text.parse::<u64>().ok());
     if since.is_some() {
         state().analyzer_at = Some(Instant::now());
     }

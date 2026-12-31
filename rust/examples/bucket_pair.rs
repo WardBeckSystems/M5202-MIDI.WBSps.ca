@@ -5,7 +5,7 @@
 use serde_json::{json, Value};
 use std::sync::Mutex;
 use std::time::Duration;
-use wbs_plugin::params::{self, Param};
+use wbs_plugin::params::{self, Parameter};
 use wbs_plugin::{json_reply, Plugin, RouteResult};
 
 static STATE: Mutex<Option<Value>> = Mutex::new(None);
@@ -42,10 +42,10 @@ fn main() {
     let identifier = arguments.next().unwrap_or_else(|| "aaaa".into());
     let change = arguments.next().is_some();
     wbs_plugin::register(&Demo);
-    let parameter = |made: Param, key: &str| made.read("/api/demo", format!("/{key}")).write("/api/demo", format!("{{\"{key}\": $v}}"));
+    let parameter = |made: Parameter, key: &str| made.read("/api/demo", format!("/{key}")).write("/api/demo", format!("{{\"{key}\": $v}}"));
     params::declare(vec![
-        parameter(Param::number("faders", "faders/1/level", "LEVEL", -80.0, 15.0, "dB", 0.5), "level"),
-        parameter(Param::text("faders", "faders/1/label", "LABEL"), "label"),
+        parameter(Parameter::number("faders", "faders/1/level", "LEVEL", -80.0, 15.0, "dB", 0.5), "level"),
+        parameter(Parameter::text("faders", "faders/1/label", "LABEL"), "label"),
     ]);
     params::refresh(None);
     std::thread::spawn(|| loop {

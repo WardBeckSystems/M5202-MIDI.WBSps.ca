@@ -21,7 +21,7 @@ use crate::midi2_node::MANUFACTURER_IDENTIFIER;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::time::{Duration, Instant};
-use wbs_plugin::params::{Kind, Param};
+use wbs_plugin::params::{Kind, Parameter};
 
 /// How long a value that was sent counts as this Tap's own when it comes back.
 const OWN_ECHO: Duration = Duration::from_secs(3);
@@ -71,7 +71,7 @@ pub fn bucket_of(plugin: &str) -> Option<&'static str> {
 }
 
 /// The module of a parameter: its path up to the first number ("faders/3/level" → "faders/3"), else its plugin.
-pub fn module_of(parameter: &Param) -> String {
+pub fn module_of(parameter: &Parameter) -> String {
     let parts: Vec<&str> = parameter.path.split('/').collect();
     match parts.iter().position(|part| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit())) {
         Some(place) => parts[..=place].join("/"),
@@ -96,13 +96,13 @@ pub struct Channel {
     pub bucket: &'static str,
     pub channel: u8,
     pub module: String,
-    pub parameters: Vec<Param>,
+    pub parameters: Vec<Parameter>,
     pub signature: u32,
 }
 
 /// Puts every module on a channel of a device.
-pub fn layout(parameters: impl Iterator<Item = Param>) -> Vec<Channel> {
-    let mut buckets: BTreeMap<&'static str, BTreeMap<Vec<(u64, String)>, (String, Vec<Param>)>> = BTreeMap::new();
+pub fn layout(parameters: impl Iterator<Item = Parameter>) -> Vec<Channel> {
+    let mut buckets: BTreeMap<&'static str, BTreeMap<Vec<(u64, String)>, (String, Vec<Parameter>)>> = BTreeMap::new();
     for parameter in parameters.filter(|parameter| parameter.kind != Kind::Action && parameter.get.is_some()) {
         let Some(bucket) = bucket_of(parameter.module) else { continue };
         let module = module_of(&parameter);
@@ -260,7 +260,7 @@ impl Node {
     }
 
     /// Takes one message of a peer's device. Gives the parameter to set, when the peer changed it.
-    pub fn received(&mut self, client: u32, device: &str, message: &Message, at: Instant) -> Option<(Param, Value)> {
+    pub fn received(&mut self, client: u32, device: &str, message: &Message, at: Instant) -> Option<(Parameter, Value)> {
         let peer = self.peers.entry((client, device.to_string())).or_default();
         let (channel, number, wire) = match message {
             Message::Controller { channel, controller, value } => {
@@ -317,12 +317,12 @@ impl Node {
 mod tests {
     use super::*;
 
-    fn parameters() -> Vec<Param> {
+    fn parameters() -> Vec<Parameter> {
         let mut list = Vec::new();
         for strip in 1..=20 {
-            list.push(Param::number("faders", format!("faders/{strip}/level"), "LEVEL", -80.0, 15.0, "dB", 0.5).read("/a", "/b").write("/a", "$v"));
-            list.push(Param::boolean("faders", format!("faders/{strip}/on"), "ON").read("/a", "/b").write("/a", "$v"));
-            list.push(Param::text("faders", format!("faders/{strip}/label"), "LABEL").read("/a", "/b").write("/a", "$v"));
+            list.push(Parameter::number("faders", format!("faders/{strip}/level"), "LEVEL", -80.0, 15.0, "dB", 0.5).read("/a", "/b").write("/a", "$v"));
+            list.push(Parameter::boolean("faders", format!("faders/{strip}/on"), "ON").read("/a", "/b").write("/a", "$v"));
+            list.push(Parameter::text("faders", format!("faders/{strip}/label"), "LABEL").read("/a", "/b").write("/a", "$v"));
         }
         list
     }

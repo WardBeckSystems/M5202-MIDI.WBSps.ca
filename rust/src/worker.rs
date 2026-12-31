@@ -124,7 +124,7 @@ pub fn start() {
         return;
     }
     let on = state().configuration.on;
-    wbs_log::info("MIDI", if on { "the MIDI layer is on" } else { "the MIDI layer is off (CONTROL ▸ MIDI)" });
+    wbs_log::information("MIDI", if on { "the MIDI layer is on" } else { "the MIDI layer is off (CONTROL ▸ MIDI)" });
     let _ = std::thread::Builder::new().name("midi".into()).spawn(|| {
         let mut inputs: Vec<MidiInputConnection<()>> = Vec::new();
         let mut own_in: Option<MidiInputConnection<()>> = None;

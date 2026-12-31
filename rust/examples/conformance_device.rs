@@ -7,11 +7,11 @@
 use serde_json::json;
 use std::io::{BufRead, Write};
 use wbs_midi::midi2_node::Node;
-use wbs_plugin::params::Param;
+use wbs_plugin::params::Parameter;
 
-fn parameters(grown: bool) -> Vec<Param> {
-    let level = Param::number("faders", "faders/1/level", "LEVEL", -80.0, 15.0, "dB", 0.5).read("/api/demo", "/level").write("/api/demo", "$v");
-    let mute = Param::boolean("faders", "faders/1/mute", "MUTE").read("/api/demo", "/mute").write("/api/demo", "$v");
+fn parameters(grown: bool) -> Vec<Parameter> {
+    let level = Parameter::number("faders", "faders/1/level", "LEVEL", -80.0, 15.0, "dB", 0.5).read("/api/demo", "/level").write("/api/demo", "$v");
+    let mute = Parameter::boolean("faders", "faders/1/mute", "MUTE").read("/api/demo", "/mute").write("/api/demo", "$v");
     if grown {
         vec![level, mute]
     } else {

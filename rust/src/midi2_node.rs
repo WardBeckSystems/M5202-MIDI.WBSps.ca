@@ -10,7 +10,7 @@ use crate::midi2::{self, kind, Envelope, Identity, EVERYONE};
 use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use wbs_plugin::blocks::Graph;
-use wbs_plugin::params::{Kind, Param};
+use wbs_plugin::params::{Kind, Parameter};
 
 /// A number's range at least this wide is one that the Tap did not declare.
 const UNDECLARED: f64 = 1e9;
@@ -41,7 +41,7 @@ pub struct Heard {
 }
 
 /// What a command asks to be set.
-pub type Sets = Vec<(Param, Value)>;
+pub type Sets = Vec<(Parameter, Value)>;
 
 pub struct Node {
     tap: String,
@@ -130,8 +130,8 @@ impl Node {
 
     /// Lays the modules out as devices. Gives a `notify` for each follower of a device whose list of parameters changed,
     /// so that it asks for the resources again.
-    pub fn lay(&mut self, parameters: impl Iterator<Item = Param>) -> Vec<Vec<u8>> {
-        let parameters: Vec<Param> = parameters.collect();
+    pub fn lay(&mut self, parameters: impl Iterator<Item = Parameter>) -> Vec<Vec<u8>> {
+        let parameters: Vec<Parameter> = parameters.collect();
         self.graph = wbs_plugin::blocks::graph(parameters.iter());
         let before: HashMap<u32, u32> = self.devices.iter().map(|(unique, channel)| (*unique, channel.signature)).collect();
         self.devices = layout(parameters.into_iter()).into_iter().map(|channel| (self.identifier_of(&channel), channel)).collect();
@@ -465,7 +465,7 @@ mod tests {
 
     fn node(tap: &str) -> Node {
         let mut node = Node::new(tap.into());
-        node.lay([Param::number("faders", "faders/1/level", "LEVEL", -80.0, 15.0, "dB", 0.5).read("/a", "/b").write("/a", "$v")].into_iter());
+        node.lay([Parameter::number("faders", "faders/1/level", "LEVEL", -80.0, 15.0, "dB", 0.5).read("/a", "/b").write("/a", "$v")].into_iter());
         node
     }
 
@@ -594,14 +594,14 @@ mod tests {
 
     #[test]
     fn a_changed_list_of_parameters_is_said_to_the_followers() {
-        let level = || Param::number("faders", "faders/1/level", "LEVEL", -80.0, 15.0, "dB", 0.5).read("/a", "/b").write("/a", "$v");
+        let level = || Parameter::number("faders", "faders/1/level", "LEVEL", -80.0, 15.0, "dB", 0.5).read("/a", "/b").write("/a", "$v");
         let mut only = node("aaaa");
         let device = *only.devices.keys().next().unwrap();
         let start = midi2::property_data(1, &json!({"command": "start", "resource": "State"}).to_string(), &[]).remove(0);
         ask(&mut only, kind::SUBSCRIPTION, device, start);
         // the same list laid again says nothing
         assert!(only.lay([level()].into_iter()).is_empty());
-        let notices = only.lay([level(), Param::boolean("faders", "faders/1/mute", "MUTE").read("/a", "/c")].into_iter());
+        let notices = only.lay([level(), Parameter::boolean("faders", "faders/1/mute", "MUTE").read("/a", "/c")].into_iter());
         assert_eq!(notices.len(), 1);
         let notice = midi2::decode(&notices[0]).unwrap();
         assert_eq!((notice.kind, notice.source, notice.destination), (kind::SUBSCRIPTION, device, 5));

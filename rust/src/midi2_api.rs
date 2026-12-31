@@ -254,13 +254,13 @@ mod port {
 mod tests {
     use super::*;
     use std::time::Duration;
-    use wbs_plugin::params::Param;
+    use wbs_plugin::params::Parameter;
 
     /// Why: saying a message notes it in the node, so the node must be free while the farewell is said.
     /// No port is opened; a locked node shows as a time-out.
     #[test]
     fn the_farewell_is_said_with_the_node_free() {
-        node().lay([Param::number("faders", "faders/1/level", "LEVEL", -80.0, 15.0, "dB", 0.5).read("/a", "/b").write("/a", "$v")].into_iter());
+        node().lay([Parameter::number("faders", "faders/1/level", "LEVEL", -80.0, 15.0, "dB", 0.5).read("/a", "/b").write("/a", "$v")].into_iter());
         let expected = node().farewell().len();
         assert!(expected > 0);
         let (said, heard) = std::sync::mpsc::channel();

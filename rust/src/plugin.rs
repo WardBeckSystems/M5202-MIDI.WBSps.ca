@@ -5,7 +5,7 @@
 //! Why a separate file: the connection to the Tap host is one job, apart from the layer. Used by the Tap host
 //! (plug, through lib.rs) and by the test below.
 
-use wbs_plugin::reply::loads_obj;
+use wbs_plugin::reply::loads_object;
 use wbs_plugin::{json_reply, Plugin, RouteResult};
 
 /// The MIDI plugin. Why: the host calls it for its name, devices, start and routes.
@@ -42,10 +42,10 @@ impl Plugin for Midi {
     /// Answers POST /api/midi and /api/midi/analyzer. Why: the faces and the parameters set them.
     fn post(&self, path: &str, body: &str) -> Option<RouteResult> {
         match path {
-            "/api/midi" => Some(loads_obj(body).and_then(|request| crate::control(&request)).map(|reply| json_reply(&reply))),
-            "/api/midi/buckets" => Some(loads_obj(body).map(|request| json_reply(&crate::bucket_midi::control(&request)))),
-            "/api/midi2" => Some(loads_obj(body).and_then(|request| crate::midi2_api::control(&request)).map(|answer| json_reply(&answer))),
-            "/api/midi/analyzer" => Some(loads_obj(body).and_then(|request| crate::analyzer::control(&request)).map(|reply| json_reply(&reply))),
+            "/api/midi" => Some(loads_object(body).and_then(|request| crate::control(&request)).map(|reply| json_reply(&reply))),
+            "/api/midi/buckets" => Some(loads_object(body).map(|request| json_reply(&crate::bucket_midi::control(&request)))),
+            "/api/midi2" => Some(loads_object(body).and_then(|request| crate::midi2_api::control(&request)).map(|answer| json_reply(&answer))),
+            "/api/midi/analyzer" => Some(loads_object(body).and_then(|request| crate::analyzer::control(&request)).map(|reply| json_reply(&reply))),
             _ => None,
         }
     }
@@ -60,22 +60,22 @@ pub fn plug() {
 /// Gives the layer's settings and the analyzer's keys, as parameters.
 ///
 /// Why: IS-07, IS-12, ST 2138 and the API card read and set them.
-pub fn params() -> Vec<wbs_plugin::params::Param> {
-    use wbs_plugin::params::Param;
+pub fn params() -> Vec<wbs_plugin::params::Parameter> {
+    use wbs_plugin::params::Parameter;
     const PLUGIN: &str = "midi";
     const LAYER_PATH: &str = "/api/midi";
     const ANALYZER_PATH: &str = "/api/midi/analyzer";
     const BUCKETS_PATH: &str = "/api/midi/buckets";
     vec![
-        Param::boolean(PLUGIN, "midi/buckets/send", "BUCKET MIDI · SEND").read(BUCKETS_PATH, "/send").write(BUCKETS_PATH, r#"{"send": $v}"#),
-        Param::boolean(PLUGIN, "midi/buckets/receive", "BUCKET MIDI · RECEIVE").read(BUCKETS_PATH, "/receive").write(BUCKETS_PATH, r#"{"receive": $v}"#),
-        Param::boolean(PLUGIN, "midi/on", "MIDI · ON").read(LAYER_PATH, "/on").write(LAYER_PATH, r#"{"on": $v}"#),
-        Param::options(PLUGIN, "midi/map", "MIDI · MAP", &["cc", "hui"]).read(LAYER_PATH, "/map").write(LAYER_PATH, r#"{"map": $v}"#),
-        Param::number(PLUGIN, "midi/bank", "MIDI · BANK", 1.0, (crate::map::CHANNELS - 7) as f64, "CH", 8.0).read(LAYER_PATH, "/bank").write(LAYER_PATH, r#"{"bank": $v}"#),
-        Param::text(PLUGIN, "midi/in", "MIDI · INPUT").read(LAYER_PATH, "/in").write(LAYER_PATH, r#"{"in": $v}"#),
-        Param::text(PLUGIN, "midi/out", "MIDI · OUTPUT").read(LAYER_PATH, "/out").write(LAYER_PATH, r#"{"out": $v}"#),
-        Param::boolean(PLUGIN, "midi/analyzer/pause", "MIDI ANALYZER · PAUSE").read(ANALYZER_PATH, "/paused").write(ANALYZER_PATH, r#"{"pause": $v}"#),
-        Param::action(PLUGIN, "midi/analyzer/clear", "MIDI ANALYZER · CLEAR").write(ANALYZER_PATH, r#"{"clear": true}"#),
+        Parameter::boolean(PLUGIN, "midi/buckets/send", "BUCKET MIDI · SEND").read(BUCKETS_PATH, "/send").write(BUCKETS_PATH, r#"{"send": $v}"#),
+        Parameter::boolean(PLUGIN, "midi/buckets/receive", "BUCKET MIDI · RECEIVE").read(BUCKETS_PATH, "/receive").write(BUCKETS_PATH, r#"{"receive": $v}"#),
+        Parameter::boolean(PLUGIN, "midi/on", "MIDI · ON").read(LAYER_PATH, "/on").write(LAYER_PATH, r#"{"on": $v}"#),
+        Parameter::options(PLUGIN, "midi/map", "MIDI · MAP", &["cc", "hui"]).read(LAYER_PATH, "/map").write(LAYER_PATH, r#"{"map": $v}"#),
+        Parameter::number(PLUGIN, "midi/bank", "MIDI · BANK", 1.0, (crate::map::CHANNELS - 7) as f64, "CH", 8.0).read(LAYER_PATH, "/bank").write(LAYER_PATH, r#"{"bank": $v}"#),
+        Parameter::text(PLUGIN, "midi/in", "MIDI · INPUT").read(LAYER_PATH, "/in").write(LAYER_PATH, r#"{"in": $v}"#),
+        Parameter::text(PLUGIN, "midi/out", "MIDI · OUTPUT").read(LAYER_PATH, "/out").write(LAYER_PATH, r#"{"out": $v}"#),
+        Parameter::boolean(PLUGIN, "midi/analyzer/pause", "MIDI ANALYZER · PAUSE").read(ANALYZER_PATH, "/paused").write(ANALYZER_PATH, r#"{"pause": $v}"#),
+        Parameter::action(PLUGIN, "midi/analyzer/clear", "MIDI ANALYZER · CLEAR").write(ANALYZER_PATH, r#"{"clear": true}"#),
     ]
 }
 
