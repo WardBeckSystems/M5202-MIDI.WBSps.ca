@@ -48,6 +48,9 @@ mod buckets_alsa;
 pub mod midi2;
 pub mod midi2_api;
 pub mod midi2_node;
+pub mod midi2_ump;
+#[cfg(target_os = "linux")]
+mod midi2_ump_port;
 mod configuration;
 mod layer;
 pub mod map;

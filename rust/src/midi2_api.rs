@@ -134,14 +134,151 @@ mod port {
         }
     }
 
-    /// Sends one System Exclusive message to every subscriber.
-    fn say(sequencer: &Seq, port: i32, bytes: Vec<u8>) {
+    /// What carries the System Exclusive messages: a MIDI 1.0 port, or a UMP (Universal MIDI Packet) one.
+    pub(super) trait Transport {
+        /// The sequencer's client and port numbers of it.
+        fn address(&self) -> (i32, i32);
+        /// Sends one System Exclusive message to every subscriber.
+        fn say(&mut self, bytes: Vec<u8>);
+        /// The complete messages that have arrived, each with the client and port that sent it.
+        fn hear(&mut self) -> Vec<((i32, i32), Vec<u8>)>;
+    }
+
+    const CAPABILITIES: PortCap = PortCap::READ.union(PortCap::SUBS_READ).union(PortCap::WRITE).union(PortCap::SUBS_WRITE);
+    const KIND: PortType = PortType::MIDI_GENERIC.union(PortType::APPLICATION);
+
+    /// The MIDI 1.0 port, on the sequencer handle that also lists and joins.
+    struct Bytes<'sequencer> {
+        sequencer: &'sequencer Seq,
+        address: (i32, i32),
+        partial: HashMap<(i32, i32), Vec<u8>>,
+    }
+
+    impl Transport for Bytes<'_> {
+        fn address(&self) -> (i32, i32) {
+            self.address
+        }
+
+        fn say(&mut self, bytes: Vec<u8>) {
+            let mut event = Event::new_ext(EventType::Sysex, bytes);
+            event.set_source(self.address.1);
+            event.set_subs();
+            event.set_direct();
+            let _ = self.sequencer.event_output_direct(&mut event);
+        }
+
+        fn hear(&mut self) -> Vec<((i32, i32), Vec<u8>)> {
+            let mut heard = Vec::new();
+            let mut input = self.sequencer.input();
+            while input.event_input_pending(true).unwrap_or(0) > 0 {
+                let Ok(event) = input.event_input() else { break };
+                if event.get_type() != EventType::Sysex {
+                    continue;
+                }
+                let source = event.get_source();
+                let Some(piece) = event.get_ext() else { continue };
+                // a long message comes in pieces
+                let gathered = self.partial.entry((source.client, source.port)).or_default();
+                if piece.first() == Some(&0xf0) {
+                    gathered.clear();
+                }
+                gathered.extend(piece);
+                if gathered.last() != Some(&0xf7) {
+                    if gathered.len() > 1 << 16 {
+                        gathered.clear();
+                    }
+                    continue;
+                }
+                heard.push(((source.client, source.port), std::mem::take(gathered)));
+            }
+            heard
+        }
+    }
+
+    /// The UMP port. A message is answered in the group that it came in.
+    struct Packets {
+        port: crate::midi2_ump_port::Port,
+        endpoint: crate::midi2_ump::Endpoint,
+        gatherers: HashMap<(i32, i32), crate::midi2_ump::Gatherer>,
+        group: u8,
+    }
+
+    impl Transport for Packets {
+        fn address(&self) -> (i32, i32) {
+            (self.port.client, self.port.port)
+        }
+
+        fn say(&mut self, bytes: Vec<u8>) {
+            for packet in crate::midi2_ump::system_exclusive(self.group, &bytes) {
+                self.port.send(&packet);
+            }
+        }
+
+        fn hear(&mut self) -> Vec<((i32, i32), Vec<u8>)> {
+            let mut heard = Vec::new();
+            while let Some((source, words)) = self.port.receive() {
+                for answer in crate::midi2_ump::answers(&words, &self.endpoint) {
+                    self.port.send(&answer);
+                }
+                let source = (i32::from(source.client), i32::from(source.port));
+                if let Some((group, message)) = self.gatherers.entry(source).or_default().take(&words) {
+                    self.group = group;
+                    heard.push((source, message));
+                }
+            }
+            heard
+        }
+    }
+
+    fn packets(name: &std::ffi::CStr) -> Result<Packets, String> {
+        let port = crate::midi2_ump_port::Port::open(name, c"MIDI 2.0", CAPABILITIES.bits(), KIND.bits())?;
+        let endpoint = crate::midi2_ump::Endpoint {
+            name: name.to_string_lossy().into_owned(),
+            product_instance: identifier().bytes().filter(u8::is_ascii_graphic).take(16).map(char::from).collect(),
+            manufacturer: MANUFACTURER_IDENTIFIER,
+            revision: [0; 4],
+            block_name: "Ward-Beck modules".into(),
+        };
+        Ok(Packets { port, endpoint, gatherers: HashMap::new(), group: 0 })
+    }
+
+    /// The UMP port when `WBS_MIDI2_UMP` is 1 (not tried on a live sequencer yet), else and failing that the MIDI 1.0 one.
+    fn transport<'sequencer>(sequencer: &'sequencer Seq, name: &std::ffi::CStr) -> Result<Box<dyn Transport + 'sequencer>, String> {
+        let fault = |error: alsa::Error| error.to_string();
+        if std::env::var("WBS_MIDI2_UMP").as_deref() == Ok("1") {
+            match packets(name) {
+                Ok(packets) => return Ok(Box::new(packets)),
+                Err(error) => wbs_log::warn("MIDI", &format!("MIDI 2.0 without UMP: {error}")),
+            }
+        }
+        sequencer.set_client_name(name).map_err(fault)?;
+        let port = sequencer.create_simple_port(c"MIDI 2.0", CAPABILITIES, KIND).map_err(fault)?;
+        let own = sequencer.client_id().map_err(fault)?;
+        Ok(Box::new(Bytes { sequencer, address: (own, port), partial: HashMap::new() }))
+    }
+
+    /// Sends one message and notes it.
+    fn say(transport: &mut dyn Transport, bytes: Vec<u8>) {
         node().note("OUT", &bytes);
-        let mut event = Event::new_ext(EventType::Sysex, bytes);
-        event.set_source(port);
-        event.set_subs();
-        event.set_direct();
-        let _ = sequencer.event_output_direct(&mut event);
+        transport.say(bytes);
+    }
+
+    /// Takes each message that arrived: its answers wait to be sent, its parameters are set.
+    fn take(transport: &mut dyn Transport, joined: &HashMap<(i32, i32), String>, waiting: &mut VecDeque<Vec<u8>>) {
+        for (source, bytes) in transport.hear() {
+            let name = joined.get(&source).cloned().unwrap_or_default();
+            let (answers, sets) = {
+                let mut node = node();
+                node.note("IN", &bytes);
+                node.received(&name, &bytes)
+            };
+            waiting.extend(answers);
+            for (parameter, value) in sets.into_iter().filter(|_| CONTROL.load(Ordering::Relaxed)) {
+                if let Err(error) = params::set(&parameter.path, &value) {
+                    wbs_log::warn("MIDI", &format!("MIDI 2.0 {}: {error}", parameter.path));
+                }
+            }
+        }
     }
 
     /// Gives each farewell message to `send`. They are taken first: `send` locks the node too, and a `for` over
@@ -155,13 +292,10 @@ mod port {
         let fault = |error: alsa::Error| error.to_string();
         let sequencer = Seq::open(None, None, true).map_err(fault)?;
         let name = std::ffi::CString::new(format!("WBS2 {}", identifier())).map_err(|error| error.to_string())?;
-        sequencer.set_client_name(&name).map_err(fault)?;
-        let own = sequencer.client_id().map_err(fault)?;
-        let capabilities = PortCap::READ | PortCap::SUBS_READ | PortCap::WRITE | PortCap::SUBS_WRITE;
-        let port = sequencer.create_simple_port(c"MIDI 2.0", capabilities, PortType::MIDI_GENERIC | PortType::APPLICATION).map_err(fault)?;
+        let mut transport = transport(&sequencer, &name)?;
+        let (own, port) = transport.address();
         let mut joined = HashMap::new();
         let mut waiting: VecDeque<Vec<u8>> = VecDeque::new();
-        let mut partial: HashMap<(i32, i32), Vec<u8>> = HashMap::new();
         let (mut counted, mut revision) = (0, 0);
         let long_ago = Instant::now() - Duration::from_secs(60);
         let (mut looked, mut read, mut asked) = (long_ago, long_ago, long_ago);
@@ -192,42 +326,7 @@ mod port {
                 let inquiry = node().discovery();
                 waiting.push_back(inquiry);
             }
-            {
-                let mut input = sequencer.input();
-                while input.event_input_pending(true).unwrap_or(0) > 0 {
-                    let Ok(event) = input.event_input() else { break };
-                    if event.get_type() != EventType::Sysex {
-                        continue;
-                    }
-                    let source = event.get_source();
-                    let Some(piece) = event.get_ext() else { continue };
-                    // a long message comes in pieces
-                    let gathered = partial.entry((source.client, source.port)).or_default();
-                    if piece.first() == Some(&0xf0) {
-                        gathered.clear();
-                    }
-                    gathered.extend(piece);
-                    if gathered.last() != Some(&0xf7) {
-                        if gathered.len() > 1 << 16 {
-                            gathered.clear();
-                        }
-                        continue;
-                    }
-                    let bytes = std::mem::take(gathered);
-                    let name = joined.get(&(source.client, source.port)).cloned().unwrap_or_default();
-                    let (answers, sets) = {
-                        let mut node = node();
-                        node.note("IN", &bytes);
-                        node.received(&name, &bytes)
-                    };
-                    waiting.extend(answers);
-                    for (parameter, value) in sets.into_iter().filter(|_| CONTROL.load(Ordering::Relaxed)) {
-                        if let Err(error) = params::set(&parameter.path, &value) {
-                            wbs_log::warn("MIDI", &format!("MIDI 2.0 {}: {error}", parameter.path));
-                        }
-                    }
-                }
-            }
+            take(transport.as_mut(), &joined, &mut waiting);
             if at.duration_since(read) >= Duration::from_millis(200) {
                 read = at;
                 let (now, changed) = params::since_served(revision);
@@ -239,10 +338,10 @@ mod port {
             }
             waiting.extend(outbox().drain(..));
             for bytes in waiting.drain(..waiting.len().min(32)) {
-                say(&sequencer, port, bytes);
+                say(transport.as_mut(), bytes);
             }
             if wbs_common::is_shutting_down() {
-                say_farewell(|bytes| say(&sequencer, port, bytes));
+                say_farewell(|bytes| say(transport.as_mut(), bytes));
                 return Ok(());
             }
             std::thread::sleep(Duration::from_millis(20));

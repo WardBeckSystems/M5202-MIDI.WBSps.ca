@@ -5,10 +5,13 @@
 
 /// Every device (the broadcast MUID (MIDI Unique Identifier)).
 pub const EVERYONE: u32 = 0x0fff_ffff;
+/// The device identifier of a message to or from the whole function block.
+pub const WHOLE: u8 = 0x7f;
 /// The largest System Exclusive message that a device here takes.
 pub const LARGEST: u32 = 4096;
-/// The most property data in one chunk.
-const CHUNK: usize = 512;
+/// The most property data in one chunk. With the header and the fields around them a message stays within the 512 bytes
+/// that a device which starts property exchange must take (M2-101-UM, 5.5.3), whatever larger size it declares.
+const CHUNK: usize = 400;
 
 /// The message kinds (sub identifier 2).
 pub mod kind {
@@ -94,7 +97,7 @@ pub fn encode(envelope: &Envelope) -> Vec<u8> {
 }
 
 pub fn decode(bytes: &[u8]) -> Option<Envelope> {
-    if bytes.len() < 15 || bytes[..4] != [0xf0, 0x7e, 0x7f, 0x0d] || bytes.last() != Some(&0xf7) {
+    if bytes.len() < 15 || bytes[..2] != [0xf0, 0x7e] || !matches!(bytes[2], 0..=0x0f | 0x7e | WHOLE) || bytes[3] != 0x0d || bytes.last() != Some(&0xf7) {
         return None;
     }
     Some(Envelope { kind: bytes[4], source: join(&bytes[6..10]), destination: join(&bytes[10..14]), data: bytes[14..bytes.len() - 1].to_vec() })
@@ -151,7 +154,9 @@ pub fn plain(json: &str) -> Vec<u8> {
 /// Why a message is not acknowledged (the status code of a NAK).
 pub mod status {
     pub const NOT_SUPPORTED: u8 = 0x01;
+    pub const VERSION_NOT_SUPPORTED: u8 = 0x02;
     pub const PROFILE_NOT_SUPPORTED: u8 = 0x04;
+    pub const CHUNKS_OUT_OF_SEQUENCE: u8 = 0x21;
     pub const MALFORMED: u8 = 0x41;
 }
 
@@ -268,7 +273,7 @@ mod tests {
     fn long_property_data_is_chunked_and_plain() {
         let body = plain(&format!("\"{}·\"", "x".repeat(1200)));
         let chunks: Vec<Property> = property_data(1, "{\"resource\":\"State\"}", &body).iter().map(|data| property_of(data).unwrap()).collect();
-        assert_eq!(chunks.len(), 3);
+        assert_eq!(chunks.len(), 4);
         assert_eq!(chunks.iter().flat_map(|chunk| chunk.data.clone()).collect::<Vec<_>>(), body);
         assert!(body.iter().all(u8::is_ascii));
     }

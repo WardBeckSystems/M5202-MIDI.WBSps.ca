@@ -6,11 +6,37 @@
 //! No start-up swap and no loop: only changes (notifications) are applied, and a value held already is left alone.
 
 use crate::buckets::{layout, Channel};
-use crate::midi2::{self, kind, Envelope, Identity, EVERYONE};
+use crate::midi2::{self, kind, Envelope, Identity, Property, EVERYONE};
 use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use wbs_plugin::blocks::Graph;
 use wbs_plugin::params::{Kind, Parameter};
+
+/// What has arrived of one property message: its header, its data and the number of its last chunk.
+type Gathering = (Vec<u8>, Vec<u8>, u32);
+
+/// What one more chunk made of a property message.
+enum Gathered {
+    /// the header and the data
+    Whole(Vec<u8>, Vec<u8>),
+    More,
+    OutOfSequence(u32),
+}
+
+/// The JSON Pointer (RFC, Request For Comments, 6901) of a parameter's value in `State`.
+fn pointer_of(path: &str) -> String {
+    format!("/parameters/{}", path.replace('~', "~0").replace('/', "~1"))
+}
+
+/// The values that a `State` body changes, by parameter path. Two forms: `{"parameters": {path: value}}`, and a partial
+/// one, each key a JSON Pointer (M2-103-UM, section 10). None for a body that has neither.
+fn changes_of(body: &Value) -> Option<Map<String, Value>> {
+    if let Some(values) = body["parameters"].as_object() {
+        return Some(values.clone());
+    }
+    let pointers: Map<String, Value> = body.as_object()?.iter().filter_map(|(key, value)| Some((key.strip_prefix("/parameters/")?.replace("~1", "/").replace("~0", "~"), value.clone()))).collect();
+    (!pointers.is_empty()).then_some(pointers)
+}
 
 /// A number's range at least this wide is one that the Tap did not declare.
 const UNDECLARED: f64 = 1e9;
@@ -31,6 +57,11 @@ pub fn unique_of(tap: &str, bucket: &str, module: &str) -> u32 {
     hash(&format!("{tap}|{bucket}|{module}")) % 0x0fff_ff00
 }
 
+fn run_of_now() -> String {
+    let nanoseconds = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |since| since.as_nanos());
+    format!("{nanoseconds}-{}", std::process::id())
+}
+
 /// A device that was heard.
 #[derive(Debug, Clone, Default)]
 pub struct Heard {
@@ -45,6 +76,8 @@ pub type Sets = Vec<(Parameter, Value)>;
 
 pub struct Node {
     tap: String,
+    /// differs at every start, so that the identifiers do too
+    run: String,
     /// our devices: MUID → the module
     pub devices: BTreeMap<u32, Channel>,
     pub heard: BTreeMap<u32, Heard>,
@@ -60,7 +93,7 @@ pub struct Node {
     /// a peer device that one of ours follows → ours
     following: HashMap<u32, u32>,
     /// (source, destination, request) → the header, the data so far and the number of chunks so far
-    parts: HashMap<(u32, u32, u8), (Vec<u8>, Vec<u8>, u32)>,
+    parts: HashMap<(u32, u32, u8), Gathering>,
     pub log: VecDeque<(u64, String, String)>,
     logged: u64,
 }
@@ -123,9 +156,17 @@ fn profile_of(channel: &Channel) -> [u8; 5] {
     [first, second, third, bucket_number(channel.bucket) as u8, 1]
 }
 
+/// The resource "DeviceInfo": the identity as Discovery gives it, and its names (M2-105-UM, section 3).
+fn device_information(channel: &Channel) -> Vec<u8> {
+    let identity = identity(channel);
+    midi2::plain(&json!({
+        "manufacturerId": MANUFACTURER_IDENTIFIER, "familyId": midi2::split(identity.family, 2), "modelId": midi2::split(identity.model, 2), "versionId": midi2::split(identity.revision, 4),
+        "manufacturer": "Ward-Beck Systems", "family": channel.bucket, "model": channel.module, "version": format!("{:08x}", channel.signature)}).to_string())
+}
+
 impl Node {
     pub fn new(tap: String) -> Node {
-        Node { tap, devices: BTreeMap::new(), heard: BTreeMap::new(), values: HashMap::new(), renamed: HashMap::new(), graph: Graph::default(), disabled: HashSet::new(), subscribers: HashMap::new(), following: HashMap::new(), parts: HashMap::new(), log: VecDeque::new(), logged: 0 }
+        Node { tap, run: run_of_now(), devices: BTreeMap::new(), heard: BTreeMap::new(), values: HashMap::new(), renamed: HashMap::new(), graph: Graph::default(), disabled: HashSet::new(), subscribers: HashMap::new(), following: HashMap::new(), parts: HashMap::new(), log: VecDeque::new(), logged: 0 }
     }
 
     /// Lays the modules out as devices. Gives a `notify` for each follower of a device whose list of parameters changed,
@@ -146,7 +187,7 @@ impl Node {
 
     fn identifier_of(&self, channel: &Channel) -> u32 {
         let collisions = self.renamed.get(&(channel.bucket, channel.module.clone())).copied().unwrap_or(0);
-        unique_of(&format!("{}{}", self.tap, "+".repeat(collisions)), channel.bucket, &channel.module)
+        unique_of(&format!("{}{}#{}", self.tap, "+".repeat(collisions), self.run), channel.bucket, &channel.module)
     }
 
     /// Gives one of our devices a new identifier, because another device has the same one. Its followers ask again.
@@ -196,7 +237,7 @@ impl Node {
     /// Discovery from each of our devices is not needed: one inquiry asks everyone.
     pub fn discovery(&self) -> Vec<u8> {
         let identity = Identity { manufacturer: MANUFACTURER, ..Default::default() };
-        midi2::encode(&Envelope { kind: kind::DISCOVERY, source: unique_of(&self.tap, "", ""), destination: EVERYONE, data: midi2::identity_data(identity, false) })
+        midi2::encode(&Envelope { kind: kind::DISCOVERY, source: unique_of(&format!("{}#{}", self.tap, self.run), "", ""), destination: EVERYONE, data: midi2::identity_data(identity, false) })
     }
 
     fn property(kind_byte: u8, source: u32, destination: u32, request: u8, header: Value, body: &[u8]) -> Vec<Vec<u8>> {
@@ -219,7 +260,7 @@ impl Node {
                 continue;
             }
             for follower in followers {
-                let body = midi2::plain(&json!({"parameters": {path: value}}).to_string());
+                let body = midi2::plain(&json!({ (pointer_of(path)): value }).to_string());
                 out.extend(Self::property(kind::SUBSCRIPTION, *unique, *follower, 1, json!({"command": "partial", "subscribeId": "state"}), &body));
             }
         }
@@ -250,7 +291,7 @@ impl Node {
         }
         let body = match resource {
             "ResourceList" => midi2::plain(&json!([{"resource": "DeviceInfo", "encodings": ["ASCII", "Mcoded7"]}, {"resource": "State", "canSubscribe": true, "canSet": "partial", "encodings": ["ASCII", "Mcoded7"], "schema": schema_of(channel)}, {"resource": "X-Blocks", "encodings": ["ASCII", "Mcoded7"]}]).to_string()),
-            "DeviceInfo" => midi2::plain(&json!({"manufacturer": "Ward-Beck Systems", "family": channel.bucket, "model": channel.module, "version": format!("{:08x}", channel.signature)}).to_string()),
+            "DeviceInfo" => device_information(channel),
             "State" => self.state(channel),
             "X-Blocks" => self.blocks_of(channel),
             _ => return (json!({"status": 404}), Vec::new()),
@@ -266,181 +307,275 @@ impl Node {
     pub fn received(&mut self, port: &str, bytes: &[u8]) -> (Vec<Vec<u8>>, Sets) {
         let (mut out, mut sets) = (Vec::new(), Sets::new());
         let Some(envelope) = midi2::decode(bytes) else { return (out, sets) };
-        let (source, destination) = (envelope.source, envelope.destination);
-        if let Some(channel) = self.devices.get(&source) {
-            // our own discovery come back round a loop says what we say; another identity is a collision
-            let collision = matches!(envelope.kind, kind::DISCOVERY | kind::DISCOVERY_REPLY) && midi2::identity_of(&envelope.data).is_some_and(|found| found != identity(channel));
-            if collision {
-                out.push(midi2::encode(&Envelope { kind: kind::INVALIDATE, source, destination: EVERYONE, data: midi2::split(source, 4) }));
-                self.rename(source);
-            }
-            return (out, sets);
-        }
-        let targets: Vec<u32> = if destination == EVERYONE { self.devices.keys().copied().collect() } else { self.devices.contains_key(&destination).then_some(destination).into_iter().collect() };
-        let answer = |kind_byte: u8, from: u32, data: Vec<u8>| midi2::encode(&Envelope { kind: kind_byte, source: from, destination: source, data });
-        match envelope.kind {
-            kind::DISCOVERY => {
-                for unique in targets {
-                    out.push(answer(kind::DISCOVERY_REPLY, unique, midi2::identity_data(identity(&self.devices[&unique]), true)));
-                }
-            }
-            kind::DISCOVERY_REPLY => {
-                let Some(found) = midi2::identity_of(&envelope.data) else { return (out, sets) };
-                let identical = self.devices.iter().find(|(_, channel)| found.manufacturer == MANUFACTURER && identity(channel) == found).map(|(unique, channel)| (*unique, channel.bucket.to_string(), channel.module.clone()));
-                let mut heard = Heard { identity: found, port: port.to_string(), ..Default::default() };
-                if let Some((own, bucket, module)) = identical {
-                    heard.bucket = bucket;
-                    heard.module = module;
-                    if self.following.insert(source, own).is_none() {
-                        out.extend(Self::property(kind::SUBSCRIPTION, own, source, 1, json!({"command": "start", "resource": "State"}), &[]));
+        if self.devices.contains_key(&envelope.source) {
+            self.collided(&envelope, &mut out);
+        } else if bytes[5] & 0x70 != 0 {
+            // reserved bits of the message version: a later major version (M2-101-UM, 5.3)
+            self.refuse(&envelope, midi2::status::VERSION_NOT_SUPPORTED, &mut out);
+        } else if bytes[2] != midi2::WHOLE {
+            self.channel_asked(bytes[2], &envelope, &mut out);
+        } else {
+            match envelope.kind {
+                kind::DISCOVERY => self.discovered(&envelope, &mut out),
+                kind::DISCOVERY_REPLY => self.replied(port, &envelope, &mut out),
+                kind::INVALIDATE => self.invalidated(&envelope),
+                kind::PROFILE_INQUIRY => self.profiles(&envelope, &mut out),
+                kind::PROFILE_ON | kind::PROFILE_OFF => self.switch_profile(&envelope, &mut out),
+                kind::PROPERTY_CAPABILITIES => {
+                    for unique in self.targets(envelope.destination) {
+                        out.push(Self::answer(&envelope, kind::PROPERTY_CAPABILITIES_REPLY, unique, vec![1, 0, 0]));
                     }
                 }
-                self.heard.insert(source, heard);
-            }
-            kind::INVALIDATE => {
-                let gone = envelope.data.get(..4).map(midi2::join).unwrap_or(source);
-                // someone else has our identifier: take another
-                self.rename(gone);
-                self.forget(gone);
-            }
-            kind::PROFILE_INQUIRY => {
-                for unique in targets {
-                    let channel = &self.devices[&unique];
-                    // our one profile, in the list of the enabled ones or of the disabled ones
-                    let off = self.disabled.contains(&unique);
-                    let mut data = midi2::split(u32::from(!off), 2);
-                    if !off {
-                        data.extend(profile_of(channel));
+                kind::GET | kind::SET | kind::SUBSCRIPTION => self.exchange(&envelope, &mut out, &mut sets),
+                kind::ENDPOINT_INQUIRY => self.endpoint(&envelope, &mut out),
+                // replies and reports ask for nothing
+                kind::ACKNOWLEDGE | kind::NEGATIVE_ACKNOWLEDGE | kind::PROFILE_REPLY | kind::PROFILE_ENABLED..=0x27 | kind::PROPERTY_CAPABILITIES_REPLY | kind::GET_REPLY | kind::SET_REPLY | kind::SUBSCRIPTION_REPLY | 0x3f => {}
+                // refused only when one device is asked: a broadcast would bring a refusal from every module
+                _ => {
+                    if envelope.destination != EVERYONE {
+                        self.refuse(&envelope, midi2::status::NOT_SUPPORTED, &mut out);
                     }
-                    data.extend(midi2::split(u32::from(off), 2));
-                    if off {
-                        data.extend(profile_of(channel));
-                    }
-                    out.push(answer(kind::PROFILE_REPLY, unique, data));
-                }
-            }
-            kind::PROFILE_ON | kind::PROFILE_OFF => {
-                let Some(channel) = self.devices.get(&destination) else { return (out, sets) };
-                let profile = profile_of(channel);
-                if envelope.data.get(..5) != Some(&profile[..]) {
-                    out.push(answer(kind::NEGATIVE_ACKNOWLEDGE, destination, midi2::refusal_data(envelope.kind, midi2::status::PROFILE_NOT_SUPPORTED)));
-                    return (out, sets);
-                }
-                let report = if envelope.kind == kind::PROFILE_ON {
-                    self.disabled.remove(&destination);
-                    kind::PROFILE_ENABLED
-                } else {
-                    self.disabled.insert(destination);
-                    kind::PROFILE_DISABLED
-                };
-                // a report goes to everyone; after the profile, message version 2 has the number of channels, which is zero for
-                // a whole device
-                let mut data = profile.to_vec();
-                data.extend(midi2::split(0, 2));
-                out.push(midi2::encode(&Envelope { kind: report, source: destination, destination: EVERYONE, data }));
-            }
-            kind::PROPERTY_CAPABILITIES => {
-                for unique in targets {
-                    out.push(answer(kind::PROPERTY_CAPABILITIES_REPLY, unique, vec![1, 0, 0]));
-                }
-            }
-            kind::GET | kind::SET | kind::SUBSCRIPTION => {
-                let refusal = || answer(kind::NEGATIVE_ACKNOWLEDGE, destination, midi2::refusal_data(envelope.kind, midi2::status::MALFORMED));
-                let ours = self.devices.contains_key(&destination);
-                let Some(property) = midi2::property_of(&envelope.data) else {
-                    out.extend(ours.then(refusal));
-                    return (out, sets);
-                };
-                if !ours {
-                    return (out, sets);
-                }
-                let key = (source, destination, property.request);
-                let entry = self.parts.entry(key).or_default();
-                if property.chunk == 1 {
-                    *entry = (property.header.clone(), Vec::new(), 0);
-                }
-                if property.chunk != entry.2 + 1 {
-                    self.parts.remove(&key);
-                    out.push(refusal());
-                    return (out, sets);
-                }
-                entry.2 = property.chunk;
-                entry.1.extend(&property.data);
-                if property.chunk < property.chunks && entry.1.len() < 1 << 20 {
-                    return (out, sets);
-                }
-                let (header, body, _) = self.parts.remove(&key).unwrap_or_default();
-                let header: Value = serde_json::from_slice(&header).unwrap_or(Value::Null);
-                let encoding = header["mutualEncoding"].as_str().unwrap_or("ASCII");
-                let body = if encoding == "Mcoded7" { midi2::from_mcoded7(&body) } else { body };
-                let body: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
-                let Some(channel) = self.devices.get(&destination) else { return (out, sets) };
-                let writes = |sets: &mut Sets| {
-                    if self.disabled.contains(&destination) {
-                        return;
-                    }
-                    let Some(values) = body["parameters"].as_object() else { return };
-                    for (path, value) in values {
-                        let parameter = channel.parameters.iter().find(|parameter| &parameter.path == path && parameter.set.is_some());
-                        if let Some(parameter) = parameter.filter(|_| self.values.get(path) != Some(value)) {
-                            sets.push((parameter.clone(), value.clone()));
-                        }
-                    }
-                };
-                let resource = header["resource"].as_str().unwrap_or("");
-                if envelope.kind == kind::GET {
-                    let (reply, data) = self.get(channel, resource, encoding);
-                    out.extend(Self::property(kind::GET_REPLY, destination, source, property.request, reply, &data));
-                } else if envelope.kind == kind::SET {
-                    let status = if resource != "State" {
-                        404
-                    } else if !matches!(encoding, "ASCII" | "Mcoded7") {
-                        415
-                    } else if !body["parameters"].is_object() {
-                        400
-                    } else {
-                        writes(&mut sets);
-                        200
-                    };
-                    out.extend(Self::property(kind::SET_REPLY, destination, source, property.request, json!({"status": status}), &[]));
-                } else {
-                    match header["command"].as_str() {
-                        Some("start") => {
-                            self.subscribers.entry(destination).or_default().insert(source);
-                            out.extend(Self::property(kind::SUBSCRIPTION_REPLY, destination, source, property.request, json!({"status": 200, "subscribeId": "state"}), &[]));
-                        }
-                        Some("end") => {
-                            self.subscribers.entry(destination).or_default().remove(&source);
-                        }
-                        // a change from the device that this one follows
-                        Some("partial") if self.following.get(&source) == Some(&destination) => {
-                            writes(&mut sets);
-                            out.extend(Self::property(kind::SUBSCRIPTION_REPLY, destination, source, property.request, json!({"status": 200}), &[]));
-                        }
-                        _ => {}
-                    }
-                }
-            }
-            kind::ENDPOINT_INQUIRY => {
-                // status 0: the product instance identifier, at most 16 characters
-                let instance: Vec<u8> = self.tap.bytes().filter(u8::is_ascii_graphic).take(16).collect();
-                for unique in targets.into_iter().filter(|_| envelope.data.first() == Some(&0)) {
-                    let mut data = vec![0];
-                    data.extend(midi2::split(instance.len() as u32, 2));
-                    data.extend(&instance);
-                    out.push(answer(kind::ENDPOINT_REPLY, unique, data));
-                }
-            }
-            // replies and reports ask for nothing
-            kind::ACKNOWLEDGE | kind::NEGATIVE_ACKNOWLEDGE | kind::PROFILE_REPLY | kind::PROFILE_ENABLED..=0x27 | kind::PROPERTY_CAPABILITIES_REPLY | kind::GET_REPLY | kind::SET_REPLY | kind::SUBSCRIPTION_REPLY | 0x3f => {}
-            // refused only when one device is asked: a broadcast would bring a refusal from every module
-            refused => {
-                if self.devices.contains_key(&destination) {
-                    out.push(answer(kind::NEGATIVE_ACKNOWLEDGE, destination, midi2::refusal_data(refused, midi2::status::NOT_SUPPORTED)));
                 }
             }
         }
         (out, sets)
+    }
+
+    /// Our devices that a message to `destination` is for.
+    fn targets(&self, destination: u32) -> Vec<u32> {
+        if destination == EVERYONE {
+            self.devices.keys().copied().collect()
+        } else {
+            self.devices.contains_key(&destination).then_some(destination).into_iter().collect()
+        }
+    }
+
+    fn answer(asked: &Envelope, kind_byte: u8, from: u32, data: Vec<u8>) -> Vec<u8> {
+        midi2::encode(&Envelope { kind: kind_byte, source: from, destination: asked.source, data })
+    }
+
+    /// A negative acknowledgement from each of our devices that was asked.
+    fn refuse(&self, asked: &Envelope, status: u8, out: &mut Vec<Vec<u8>>) {
+        for unique in self.targets(asked.destination) {
+            out.push(Self::answer(asked, kind::NEGATIVE_ACKNOWLEDGE, unique, midi2::refusal_data(asked.kind, status)));
+        }
+    }
+
+    /// A message that names one of our identifiers as its source. Our own discovery come back round a loop says what we
+    /// say; another identity is a collision.
+    fn collided(&mut self, envelope: &Envelope, out: &mut Vec<Vec<u8>>) {
+        let source = envelope.source;
+        let collision = matches!(envelope.kind, kind::DISCOVERY | kind::DISCOVERY_REPLY) && midi2::identity_of(&envelope.data).zip(self.devices.get(&source)).is_some_and(|(found, channel)| found != identity(channel));
+        if collision {
+            out.push(midi2::encode(&Envelope { kind: kind::INVALIDATE, source, destination: EVERYONE, data: midi2::split(source, 4) }));
+            self.rename(source);
+        }
+    }
+
+    /// A message to one channel or group: our profile is of the whole function block only, so a Profile Inquiry there gets
+    /// two empty lists (M2-101-UM, 7.13).
+    fn channel_asked(&self, address: u8, envelope: &Envelope, out: &mut Vec<Vec<u8>>) {
+        if envelope.kind != kind::PROFILE_INQUIRY {
+            return;
+        }
+        for unique in self.targets(envelope.destination) {
+            let mut reply = Self::answer(envelope, kind::PROFILE_REPLY, unique, vec![0; 4]);
+            reply[2] = address;
+            out.push(reply);
+        }
+    }
+
+    fn discovered(&self, envelope: &Envelope, out: &mut Vec<Vec<u8>>) {
+        for unique in self.targets(envelope.destination) {
+            let mut data = midi2::identity_data(identity(&self.devices[&unique]), true);
+            // the reply gives back the initiator's output path identifier
+            data[16] = envelope.data.get(16).copied().unwrap_or(0);
+            out.push(Self::answer(envelope, kind::DISCOVERY_REPLY, unique, data));
+        }
+    }
+
+    /// A reply to our discovery: a device that is heard, and followed when it is the same module as one of ours.
+    fn replied(&mut self, port: &str, envelope: &Envelope, out: &mut Vec<Vec<u8>>) {
+        let Some(found) = midi2::identity_of(&envelope.data) else { return };
+        let identical = self.devices.iter().find(|(_, channel)| found.manufacturer == MANUFACTURER && identity(channel) == found).map(|(unique, channel)| (*unique, channel.bucket.to_string(), channel.module.clone()));
+        let mut heard = Heard { identity: found, port: port.to_string(), ..Default::default() };
+        if let Some((own, bucket, module)) = identical {
+            heard.bucket = bucket;
+            heard.module = module;
+            if self.following.insert(envelope.source, own).is_none() {
+                out.extend(Self::property(kind::SUBSCRIPTION, own, envelope.source, 1, json!({"command": "start", "resource": "State"}), &[]));
+            }
+        }
+        self.heard.insert(envelope.source, heard);
+    }
+
+    fn invalidated(&mut self, envelope: &Envelope) {
+        let gone = envelope.data.get(..4).map(midi2::join).unwrap_or(envelope.source);
+        // someone else has our identifier: take another
+        self.rename(gone);
+        self.forget(gone);
+    }
+
+    /// Our one profile of each device asked, in the list of the enabled ones or of the disabled ones.
+    fn profiles(&self, envelope: &Envelope, out: &mut Vec<Vec<u8>>) {
+        for unique in self.targets(envelope.destination) {
+            let channel = &self.devices[&unique];
+            let off = self.disabled.contains(&unique);
+            let mut data = midi2::split(u32::from(!off), 2);
+            if !off {
+                data.extend(profile_of(channel));
+            }
+            data.extend(midi2::split(u32::from(off), 2));
+            if off {
+                data.extend(profile_of(channel));
+            }
+            out.push(Self::answer(envelope, kind::PROFILE_REPLY, unique, data));
+        }
+    }
+
+    fn switch_profile(&mut self, envelope: &Envelope, out: &mut Vec<Vec<u8>>) {
+        let destination = envelope.destination;
+        let Some(channel) = self.devices.get(&destination) else { return };
+        let profile = profile_of(channel);
+        if envelope.data.get(..5) != Some(&profile[..]) {
+            out.push(Self::answer(envelope, kind::NEGATIVE_ACKNOWLEDGE, destination, midi2::refusal_data(envelope.kind, midi2::status::PROFILE_NOT_SUPPORTED)));
+            return;
+        }
+        let report = if envelope.kind == kind::PROFILE_ON {
+            self.disabled.remove(&destination);
+            kind::PROFILE_ENABLED
+        } else {
+            self.disabled.insert(destination);
+            kind::PROFILE_DISABLED
+        };
+        // a report goes to everyone; after the profile, message version 2 has the number of channels, which is zero for
+        // a whole device
+        let mut data = profile.to_vec();
+        data.extend(midi2::split(0, 2));
+        out.push(midi2::encode(&Envelope { kind: report, source: destination, destination: EVERYONE, data }));
+    }
+
+    /// Status 0: the product instance identifier, at most 16 characters. No other status is defined.
+    fn endpoint(&self, envelope: &Envelope, out: &mut Vec<Vec<u8>>) {
+        if envelope.data.first() != Some(&0) {
+            self.refuse(envelope, midi2::status::NOT_SUPPORTED, out);
+            return;
+        }
+        let instance: Vec<u8> = self.tap.bytes().filter(u8::is_ascii_graphic).take(16).collect();
+        for unique in self.targets(envelope.destination) {
+            let mut data = vec![0];
+            data.extend(midi2::split(instance.len() as u32, 2));
+            data.extend(&instance);
+            out.push(Self::answer(envelope, kind::ENDPOINT_REPLY, unique, data));
+        }
+    }
+
+    /// Get, Set and Subscription of property exchange, once all chunks are in.
+    fn exchange(&mut self, envelope: &Envelope, out: &mut Vec<Vec<u8>>, sets: &mut Sets) {
+        let (source, destination) = (envelope.source, envelope.destination);
+        if !self.devices.contains_key(&destination) {
+            return;
+        }
+        let Some(property) = midi2::property_of(&envelope.data) else {
+            self.refuse(envelope, midi2::status::MALFORMED, out);
+            return;
+        };
+        let request = property.request;
+        let (header, body) = match self.gather(source, destination, property) {
+            Gathered::Whole(header, body) => (header, body),
+            Gathered::More => return,
+            Gathered::OutOfSequence(chunk) => {
+                let mut data = midi2::refusal_data(envelope.kind, midi2::status::CHUNKS_OUT_OF_SEQUENCE);
+                // the details: the request identifier and the chunk's number
+                data[3] = request;
+                data[4..6].copy_from_slice(&midi2::split(chunk, 2));
+                out.push(Self::answer(envelope, kind::NEGATIVE_ACKNOWLEDGE, destination, data));
+                return;
+            }
+        };
+        let header: Value = serde_json::from_slice(&header).unwrap_or(Value::Null);
+        let encoding = header["mutualEncoding"].as_str().unwrap_or("ASCII");
+        let body = if encoding == "Mcoded7" { midi2::from_mcoded7(&body) } else { body };
+        let body: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
+        let resource = header["resource"].as_str().unwrap_or("");
+        let (reply_kind, reply, data) = match envelope.kind {
+            kind::GET => {
+                let Some(channel) = self.devices.get(&destination) else { return };
+                let (reply, data) = self.get(channel, resource, encoding);
+                (kind::GET_REPLY, reply, data)
+            }
+            kind::SET => {
+                let status = if resource != "State" {
+                    404
+                } else if !matches!(encoding, "ASCII" | "Mcoded7") {
+                    415
+                } else if let Some(values) = changes_of(&body) {
+                    self.write(destination, &values, sets);
+                    200
+                } else {
+                    400
+                };
+                (kind::SET_REPLY, json!({"status": status}), Vec::new())
+            }
+            _ => (kind::SUBSCRIPTION_REPLY, self.subscription(source, destination, header["command"].as_str(), &body, sets), Vec::new()),
+        };
+        out.extend(Self::property(reply_kind, destination, source, request, reply, &data));
+    }
+
+    /// Adds one chunk to what has arrived of its message.
+    fn gather(&mut self, source: u32, destination: u32, property: Property) -> Gathered {
+        let key = (source, destination, property.request);
+        let entry = self.parts.entry(key).or_default();
+        if property.chunk == 1 {
+            *entry = (property.header, Vec::new(), 0);
+        }
+        if property.chunk != entry.2 + 1 {
+            self.parts.remove(&key);
+            return Gathered::OutOfSequence(property.chunk);
+        }
+        entry.2 = property.chunk;
+        entry.1.extend(&property.data);
+        // zero chunks: the sender does not know the number yet
+        if (property.chunks == 0 || property.chunk < property.chunks) && entry.1.len() < 1 << 20 {
+            return Gathered::More;
+        }
+        let (header, body, _) = self.parts.remove(&key).unwrap_or_default();
+        Gathered::Whole(header, body)
+    }
+
+    /// The values that differ from what is held, for the parameters of `destination` that can be set; none while its
+    /// profile is off.
+    fn write(&self, destination: u32, values: &Map<String, Value>, sets: &mut Sets) {
+        let Some(channel) = self.devices.get(&destination).filter(|_| !self.disabled.contains(&destination)) else { return };
+        for (path, value) in values {
+            let parameter = channel.parameters.iter().find(|parameter| &parameter.path == path && parameter.set.is_some());
+            if let Some(parameter) = parameter.filter(|_| self.values.get(path) != Some(value)) {
+                sets.push((parameter.clone(), value.clone()));
+            }
+        }
+    }
+
+    /// Takes one subscription command. Gives the header of the reply (every command has one).
+    fn subscription(&mut self, source: u32, destination: u32, command: Option<&str>, body: &Value, sets: &mut Sets) -> Value {
+        let followed = self.following.get(&source) == Some(&destination);
+        match command {
+            Some("start") => {
+                self.subscribers.entry(destination).or_default().insert(source);
+                return json!({"status": 200, "subscribeId": "state"});
+            }
+            Some("end") => {
+                self.subscribers.entry(destination).or_default().remove(&source);
+            }
+            // a change from the device that this one follows
+            Some("partial" | "full") if followed => {
+                if let Some(values) = changes_of(body) {
+                    self.write(destination, &values, sets);
+                }
+            }
+            Some("notify") => {}
+            _ => return json!({"status": 400}),
+        }
+        json!({"status": 200})
     }
 
     /// The devices for the browser and the tree: ours and the ones heard.
@@ -517,7 +652,7 @@ mod tests {
         // the second chunk with no first
         let second = midi2::property_data(1, "{}", &[0; 600]).remove(1);
         let (out, _) = ask(&mut only, kind::SET, device, second);
-        assert_eq!((out[0].kind, out[0].data[1]), (kind::NEGATIVE_ACKNOWLEDGE, midi2::status::MALFORMED));
+        assert_eq!((out[0].kind, out[0].data[1]), (kind::NEGATIVE_ACKNOWLEDGE, midi2::status::CHUNKS_OUT_OF_SEQUENCE));
     }
 
     #[test]
