@@ -51,6 +51,8 @@ pub mod midi2_node;
 pub mod midi2_ump;
 #[cfg(target_os = "linux")]
 mod midi2_ump_port;
+#[cfg(all(test, target_os = "linux"))]
+mod no_port_tests;
 mod configuration;
 mod layer;
 pub mod map;
