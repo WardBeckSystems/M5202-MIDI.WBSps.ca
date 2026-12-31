@@ -36,8 +36,7 @@
         "ResourceList",
         "DeviceInfo",
         "X-State",
-        "X-ParameterList",
-        "X-Blocks"
+        "X-ParameterList"
       ],
       "parameters": [
         {
@@ -80,7 +79,6 @@
         "DeviceInfo",
         "X-State",
         "X-ParameterList",
-        "X-Blocks",
         "X-Blocks"
       ],
       "parameters": [
