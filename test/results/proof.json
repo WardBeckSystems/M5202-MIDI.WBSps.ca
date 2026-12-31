@@ -6,96 +6,101 @@
    "unit": "api",
    "status": "skipped",
    "why": "--no-api",
-   "date": "2026-12-28T10:02:47Z",
-   "fingerprint": "5b4602d200c7dc96016da847c5b6d431d69ea38f6e89985d014a1fb6fc125e92",
-   "shellCommit": "79035fb45620088712e332b8bd3c509efa43c865",
-   "moduleCommit": "ecd8e2606841f919782f353309ecb850e495fcc5",
+   "date": "2026-12-31T23:23:42Z",
+   "fingerprint": "6e8b75fabfcbbba526516b401b7e925d6cfedfa9da551b7d0edc0cfdf208edf7",
+   "shellCommit": "882f8b48904169ebe51fdf0a8711e92c3fc41209",
+   "moduleCommit": "93b1f360fbf26d82091d7db07b37df07fd0de1d2",
    "tools": {
     "node": "24.11",
     "chrome": "159",
     "vite": "8.3.8"
    },
-   "dependencies": "e52ad60fb8e6"
+   "dependencies": "e4221ea3b31b"
   },
   "checks": {
    "format": 1,
    "unit": "checks",
    "status": "skipped",
    "why": "none listed",
-   "date": "2026-12-28T10:02:46Z",
-   "fingerprint": "5b4602d200c7dc96016da847c5b6d431d69ea38f6e89985d014a1fb6fc125e92",
-   "shellCommit": "79035fb45620088712e332b8bd3c509efa43c865",
-   "moduleCommit": "ecd8e2606841f919782f353309ecb850e495fcc5",
+   "date": "2026-12-31T23:41:12Z",
+   "fingerprint": "6e8b75fabfcbbba526516b401b7e925d6cfedfa9da551b7d0edc0cfdf208edf7",
+   "shellCommit": "882f8b48904169ebe51fdf0a8711e92c3fc41209",
+   "moduleCommit": "93b1f360fbf26d82091d7db07b37df07fd0de1d2",
    "tools": {
     "node": "24.11",
     "chrome": "159",
     "vite": "8.3.8"
    },
-   "dependencies": "e52ad60fb8e6"
+   "dependencies": "e4221ea3b31b"
   },
   "golden": {
    "format": 1,
    "unit": "golden",
    "status": "pass",
    "why": "1 view(s) as stored",
-   "date": "2026-12-28T10:02:47Z",
-   "fingerprint": "5b4602d200c7dc96016da847c5b6d431d69ea38f6e89985d014a1fb6fc125e92",
-   "shellCommit": "79035fb45620088712e332b8bd3c509efa43c865",
-   "moduleCommit": "ecd8e2606841f919782f353309ecb850e495fcc5",
+   "date": "2026-12-31T23:41:12Z",
+   "fingerprint": "6e8b75fabfcbbba526516b401b7e925d6cfedfa9da551b7d0edc0cfdf208edf7",
+   "shellCommit": "882f8b48904169ebe51fdf0a8711e92c3fc41209",
+   "moduleCommit": "93b1f360fbf26d82091d7db07b37df07fd0de1d2",
    "tools": {
     "node": "24.11",
     "chrome": "159",
     "vite": "8.3.8"
    },
-   "dependencies": "e52ad60fb8e6"
+   "dependencies": "e4221ea3b31b"
   },
   "links": {
    "format": 1,
    "unit": "links",
    "status": "pass",
-   "why": "5 pages, 25 links, external skipped",
-   "date": "2026-12-28T10:02:46Z",
-   "fingerprint": "5b4602d200c7dc96016da847c5b6d431d69ea38f6e89985d014a1fb6fc125e92",
-   "shellCommit": "79035fb45620088712e332b8bd3c509efa43c865",
-   "moduleCommit": "ecd8e2606841f919782f353309ecb850e495fcc5",
+   "why": "6 pages (built-in check: relative paths; no anchors, no outside hosts)",
+   "date": "2026-12-31T23:41:12Z",
+   "fingerprint": "6e8b75fabfcbbba526516b401b7e925d6cfedfa9da551b7d0edc0cfdf208edf7",
+   "shellCommit": "882f8b48904169ebe51fdf0a8711e92c3fc41209",
+   "moduleCommit": "93b1f360fbf26d82091d7db07b37df07fd0de1d2",
    "tools": {
     "node": "24.11",
     "chrome": "159",
     "vite": "8.3.8"
    },
-   "dependencies": "e52ad60fb8e6"
+   "dependencies": "e4221ea3b31b"
   },
   "rust": {
    "format": 1,
    "unit": "rust",
    "status": "skipped",
    "why": "--no-rust",
-   "date": "2026-12-28T10:02:46Z",
-   "fingerprint": "5b4602d200c7dc96016da847c5b6d431d69ea38f6e89985d014a1fb6fc125e92",
-   "shellCommit": "79035fb45620088712e332b8bd3c509efa43c865",
-   "moduleCommit": "ecd8e2606841f919782f353309ecb850e495fcc5",
+   "date": "2026-12-31T23:23:42Z",
+   "fingerprint": "6e8b75fabfcbbba526516b401b7e925d6cfedfa9da551b7d0edc0cfdf208edf7",
+   "shellCommit": "882f8b48904169ebe51fdf0a8711e92c3fc41209",
+   "moduleCommit": "93b1f360fbf26d82091d7db07b37df07fd0de1d2",
    "tools": {
     "node": "24.11",
     "chrome": "159",
     "vite": "8.3.8"
    },
-   "dependencies": "e52ad60fb8e6"
+   "dependencies": "e4221ea3b31b"
   }
  },
  "sets": {
-  "e52ad60fb8e6": [
+  "e4221ea3b31b": [
+   "SUB MODULE - MIDI.WBSps.ca/.github/complexity-baseline.json",
+   "SUB MODULE - MIDI.WBSps.ca/.github/workflows/complexity.yml",
    "SUB MODULE - MIDI.WBSps.ca/.github/workflows/links.yml",
    "SUB MODULE - MIDI.WBSps.ca/.github/workflows/test.yml",
    "SUB MODULE - MIDI.WBSps.ca/.gitignore",
+   "SUB MODULE - MIDI.WBSps.ca/BLOCKS.md",
    "SUB MODULE - MIDI.WBSps.ca/LICENSE",
    "SUB MODULE - MIDI.WBSps.ca/NOTICE",
    "SUB MODULE - MIDI.WBSps.ca/README.md",
    "SUB MODULE - MIDI.WBSps.ca/TEST.md",
+   "SUB MODULE - MIDI.WBSps.ca/blocks.json",
    "SUB MODULE - MIDI.WBSps.ca/docs/BUCKETS.md",
    "SUB MODULE - MIDI.WBSps.ca/docs/bucket.png",
    "SUB MODULE - MIDI.WBSps.ca/docs/front-m5202-analyzer.png",
    "SUB MODULE - MIDI.WBSps.ca/docs/front.png",
    "SUB MODULE - MIDI.WBSps.ca/docs/pcb.png",
+   "SUB MODULE - MIDI.WBSps.ca/manual.json",
    "SUB MODULE - MIDI.WBSps.ca/midi/README.md",
    "SUB MODULE - MIDI.WBSps.ca/midi/profile.json",
    "SUB MODULE - MIDI.WBSps.ca/module-interface.json",
@@ -105,6 +110,7 @@
    "SUB MODULE - MIDI.WBSps.ca/rust/Cargo.toml",
    "SUB MODULE - MIDI.WBSps.ca/rust/build.rs",
    "SUB MODULE - MIDI.WBSps.ca/rust/examples/bucket_pair.rs",
+   "SUB MODULE - MIDI.WBSps.ca/rust/examples/conformance_device.rs",
    "SUB MODULE - MIDI.WBSps.ca/rust/examples/use_it.rs",
    "SUB MODULE - MIDI.WBSps.ca/rust/src/analyzer.rs",
    "SUB MODULE - MIDI.WBSps.ca/rust/src/bucket_midi.rs",
@@ -117,11 +123,18 @@
    "SUB MODULE - MIDI.WBSps.ca/rust/src/midi2.rs",
    "SUB MODULE - MIDI.WBSps.ca/rust/src/midi2_api.rs",
    "SUB MODULE - MIDI.WBSps.ca/rust/src/midi2_node.rs",
+   "SUB MODULE - MIDI.WBSps.ca/rust/src/midi2_ump.rs",
+   "SUB MODULE - MIDI.WBSps.ca/rust/src/midi2_ump_port.rs",
+   "SUB MODULE - MIDI.WBSps.ca/rust/src/no_port_tests.rs",
    "SUB MODULE - MIDI.WBSps.ca/rust/src/plugin.rs",
    "SUB MODULE - MIDI.WBSps.ca/rust/src/ports.rs",
    "SUB MODULE - MIDI.WBSps.ca/rust/src/wire.rs",
    "SUB MODULE - MIDI.WBSps.ca/rust/src/worker.rs",
    "SUB MODULE - MIDI.WBSps.ca/rust/vectors/midi_wire.json",
+   "SUB MODULE - MIDI.WBSps.ca/test/conformance/.gitignore",
+   "SUB MODULE - MIDI.WBSps.ca/test/conformance/CMakeLists.txt",
+   "SUB MODULE - MIDI.WBSps.ca/test/conformance/conformance.cpp",
+   "SUB MODULE - MIDI.WBSps.ca/test/conformance/run.sh",
    "SUB MODULE - MIDI.WBSps.ca/test/golden/discovery-midi.json",
    "SUB MODULE - MIDI.WBSps.ca/test/module-test.json",
    "SUB MODULE - MIDI.WBSps.ca/test/run.mjs",
