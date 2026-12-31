@@ -99,6 +99,326 @@ This module is the **MIDI** (Musical Instrument Digital Interface) part of the W
 
 The Tap does each conversion. The faces only show and set it.
 
+## Manual
+
+<!-- made:manual -->
+The same manual is in the console: put the pointer on the module and press **?**.
+
+- M5202 MIDI
+- M5202 MIDI Analyzer
+- M5202 Console 1
+- M5202 MIDI 2.0 Browser
+- M5202 MIDI 2.0 Tree
+- M5202 MIDI 2.0 Generator
+
+### M5202 MIDI
+
+#### What it is for
+
+This module connects a MIDI (Musical Instrument Digital Interface) controller to the faders of the console. Use it to work the console from a fader box or from an audio workstation, and to let motor faders follow the console.
+
+#### How it works
+
+The Audio Tap reads the MIDI input and moves the console. Each move of the console, from any hand, goes out as MIDI in the same way. On Linux and macOS the Tap also makes its own port, WBS XTM MIDI, so that a program on this computer can connect without hardware. MAP selects the language: WBS CC or Mackie HUI.
+
+#### On the face
+
+| No. | Control | What it does |
+|---|---|---|
+| 1 | **ON** | Starts and stops the connection and the port WBS XTM MIDI. It starts off. |
+| 2 | **State line** | Shows PORTS WBS XTM MIDI, ON, OFF or NO MIDI ON THIS COMPUTER. |
+| 3 | **INPUT** | Selects the port that the console listens to: every input, WBS XTM MIDI only, or one port. BACK and NEXT step, and a push on the screen opens the list. It starts at every input. |
+| 4 | **OUTPUT** | Selects one port that also gets the moves of the console. It starts at WBS XTM MIDI only. |
+| 5 | **MAP** | Selects WBS CC, one MIDI channel for each console channel, or Mackie HUI. It starts at WBS CC. |
+| 6 | **BANK** | Selects the console channels that the controller works on: 16 with WBS CC, 8 with Mackie HUI. It starts at channel 1. |
+| 7 | **Map screen** | Shows which message moves which control. |
+| 8 | **Event lines** | Show the last events of the connection. |
+
+#### How to connect a fader box
+
+1. Connect the box to this computer.
+2. Push ON until it lights.
+3. Step INPUT to the name of the box.
+4. Step OUTPUT to the same name, if the box has motor faders or lamps.
+5. Step MAP to Mackie HUI, or to WBS CC and set the box as the map screen shows.
+6. Move a fader on the box.
+
+**Result:** The console fader moves with the box.
+
+#### How to connect an audio workstation on this computer
+
+1. Push ON until it lights.
+2. Step INPUT to WBS XTM MIDI only.
+3. Select WBS XTM MIDI as input and output in the workstation.
+4. Send CC 7 on MIDI channel 1.
+
+**Result:** The fader of the first channel in BANK moves.
+
+#### How to work on other channels
+
+1. Look at BANK.
+2. Push NEXT until it shows the channels that you want.
+3. Move a fader on the controller.
+
+**Result:** The controller works on the channels that BANK shows.
+
+#### If something is wrong
+
+| What you see or hear | Why | What to do |
+|---|---|---|
+| The state line shows NO TAP. | The Audio Tap does not run on this computer. | Start the Ward-Beck Audio Tap on this computer. If you do not have it, push the NO TAP screen to download it. |
+| The state line shows NO MIDI ON THIS COMPUTER. | The system has no MIDI service. | Install the MIDI support of the system, and start the Tap again. |
+| The controller moves, but the console does not. | ON is dark, the wrong INPUT is selected, or the MAP does not fit. | Look at the message in ANALYZER. Its last words tell what the console did with it. |
+| The name of the port shows “(not plugged in)”. | The controller is not connected. | Connect it. The Tap finds it again after some seconds. |
+| The controller works, but CONSOLE 1 has its port. | A port that CONSOLE 1 uses is left to that module. | Set the port in CONSOLE 1 to None, or use another port here. |
+
+#### Good to know
+
+- With WBS CC, CC 7 is the fader, CC 10 is PAN, CC 20 is CH ON and CC 21 is SOLO. Value 80 of CC 7 is unity.
+- With Mackie HUI, MUTE on the controller is CH ON off.
+
+### M5202 MIDI Analyzer
+
+#### What it is for
+
+This module shows each MIDI message with its meaning and with what the console did. MIDI is the Musical Instrument Digital Interface. Use it to find out what a controller sends, or why it does not move the console.
+
+#### How it works
+
+The Audio Tap keeps the messages of all ports, in and out, for 5 min at most. The analyzer works also when ON is off in the MIDI module. The lamps, PORT and the kind keys only select what you see.
+
+#### On the face
+
+| No. | Control | What it does |
+|---|---|---|
+| 1 | **Channel lamps 1 to 16** | Light at each message on that MIDI channel. Push one to see only that channel. Push it again to see all. |
+| 2 | **PORT** | Selects one port, or every port. It starts at every port. |
+| 3 | **NOTE, CC, PB, PC, SYSEX and CLOCK** | Show or hide one kind of message. CC is control change, PB is pitch bend, PC is program change and SYSEX is system exclusive. All start on. |
+| 4 | **PAUSE** | Stops the list. The key lights. Push it again to continue. |
+| 5 | **CLEAR** | Empties the list. |
+| 6 | **Rate line** | Shows the messages in one second. CLOCK and SENSE show when the port sends clock or active sensing. |
+| 7 | **STUCK line** | Names each note that started and did not stop. |
+| 8 | **Message list** | Shows the time, IN or OUT, the type, the channel, the data and the effect. Hold the pointer on a line to read the port and the bytes. |
+
+#### How to find out what a knob sends
+
+1. Step PORT to your controller.
+2. Push CLOCK until it is dark, if clock messages fill the list.
+3. Push CLEAR.
+4. Turn the knob.
+5. Read the type, the channel and the data.
+
+**Result:** You know the message, such as CC 7 on CH 3.
+
+#### How to find out why a control does not work
+
+1. Push CLEAR.
+2. Move the control on the controller.
+3. Look for the new IN line.
+4. Read the last words of the line.
+
+**Result:** The words name the console control that moved, or the reason why nothing moved.
+
+#### If something is wrong
+
+| What you see or hear | Why | What to do |
+|---|---|---|
+| The rate line shows NO TAP. | The Audio Tap does not run on this computer. | Start the Ward-Beck Audio Tap on this computer. If you do not have it, push the NO TAP screen to download it. |
+| No line comes when you move the controller. | The wrong port, channel or kind is selected, or PAUSE is lit. | Step PORT to every port, push all kind keys on, and push the lit channel lamp and PAUSE. |
+| A line says “ignored (MIDI layer off)”. | ON is dark in the MIDI module. | Push ON in the MIDI module. |
+| A line says “echo suppressed”. | The message is the Tap’s own, which came back from the controller. | No action is necessary. This stops a loop. |
+| STUCK shows a note. | A key stays down, or its end message was lost. | Push and release that key again. |
+
+### M5202 Console 1
+
+#### What it is for
+
+This module connects a Softube Console 1 channel unit and its fader unit to the console. Use it to work one channel with real knobs: level, filter, equalizer and compressor.
+
+#### How it works
+
+You pick a MIDI (Musical Instrument Digital Interface) port for each unit, in both directions. A track key on the unit selects a console channel, and the knobs then work on that channel. The equalizer and compressor keys switch the inserts of the channel in and out. Their knobs move the module that stands in the insert. The lamps and meters of the unit follow the console.
+
+#### On the face
+
+| No. | Control | What it does |
+|---|---|---|
+| 1 | **CONSOLE 1 INPUT** | Selects the port that the channel unit sends to the Tap. BACK and NEXT step, and a push on the screen opens the list. It starts at None. |
+| 2 | **CONSOLE 1 OUTPUT** | Selects the port for the lamps and meters of the channel unit. It starts at None. |
+| 3 | **FADER INPUT** | Selects the port that the fader unit sends to the Tap. It starts at None. |
+| 4 | **FADER OUTPUT** | Selects the port for the motors and lamps of the fader unit. It starts at None. |
+| 5 | **State line** | Shows for each unit OPEN, INPUT OPEN, OUTPUT OPEN, NOT PLUGGED IN or NO PORT PICKED, and then the selected channel. |
+
+#### How to connect a Console 1 channel unit
+
+1. Connect the unit to this computer.
+2. Step CONSOLE 1 INPUT to the name of the unit.
+3. Step CONSOLE 1 OUTPUT to the same name.
+4. Look at the state line.
+5. Push a track key on the unit.
+6. Turn the volume knob.
+
+**Result:** The state line shows OPEN and the channel, and the channel fader moves.
+
+#### How to put an equalizer in a channel from the unit
+
+1. Make sure that the channel has a flow.
+2. Push the track key of the channel.
+3. Push the equalizer key of the unit until it lights.
+4. Turn its knobs.
+
+**Result:** The equalizer of the channel is in, and its module follows the knobs.
+
+#### If something is wrong
+
+| What you see or hear | Why | What to do |
+|---|---|---|
+| The state line shows NO TAP. | The Audio Tap does not run on this computer. | Start the Ward-Beck Audio Tap on this computer. If you do not have it, push the NO TAP screen to download it. |
+| The state line shows NOT PLUGGED IN. | The picked port is not on this computer. | Connect the unit and make sure that it has power. |
+| The knobs do nothing, and the keys stay dark. | No channel is selected. | Push a track key on the unit. |
+| The equalizer key lights, but the sound does not change. | The channel has no flow, or its module is switched off in the console. | Give the channel a flow at the fader, and look at the equalizer module. |
+| The unit moves the console, but its lamps stay dark. | No OUTPUT is picked. | Step the OUTPUT of that unit to its name. |
+
+### M5202 MIDI 2.0 Browser
+
+#### What it is for
+
+This module lists the MIDI 2.0 devices: the modules of this Audio Tap and the devices that it hears. MIDI is the Musical Instrument Digital Interface. Use it to see who is there and to pick a device for a message.
+
+#### How it works
+
+Each Tap module is one MIDI 2.0 device with a number of its own. The Tap asks every 10 s which devices are there. Before the first DISCOVER, it speaks only with other Taps. After it, the Tap also asks all other MIDI ports of this computer. An identical module of another Tap is followed: its changes come to this Tap.
+
+#### On the face
+
+| No. | Control | What it does |
+|---|---|---|
+| 1 | **DISCOVER** | Asks all MIDI devices on this computer to answer. |
+| 2 | **CONTROL** | Permits received values to change the modules of this Tap. It starts on at each start of the Tap. |
+| 3 | **FIND** | Shows only the devices that have your text in the number, bucket, module or port. |
+| 4 | **Count line** | Shows the number of OWN and HEARD devices. NOT RUNNING means that the MIDI 2.0 port is not open. |
+| 5 | **Device list** | Shows the number, the bucket, the module and the port of each device, 200 at most. THIS TAP is your own. FOLLOWED is an identical module. Push a line to put its number in GENERATOR. |
+
+#### How to find a MIDI 2.0 device
+
+1. Connect the device to this computer.
+2. Push DISCOVER.
+3. Look at HEARD on the count line.
+4. Type a part of its name in FIND.
+
+**Result:** The device is in the list with its number.
+
+#### How to let two Taps follow each other
+
+1. Start the Tap on both sides and connect their MIDI ports.
+2. Look for the word FOLLOWED on the lines.
+3. Push CONTROL until it lights.
+4. Move a control on the other Tap.
+
+**Result:** The same control moves on this Tap.
+
+#### If something is wrong
+
+| What you see or hear | Why | What to do |
+|---|---|---|
+| The count line shows NO TAP. | The Audio Tap does not run on this computer. | Start the Ward-Beck Audio Tap on this computer. If you do not have it, push the NO TAP screen to download it. |
+| The count line shows NOT RUNNING. | The system is not Linux, or the install profile does not announce. | Use a Tap on Linux with a profile that announces. |
+| A device is connected, but it is not in the list. | It does not support MIDI 2.0 discovery. | Use the MIDI module for a MIDI 1.0 controller. |
+| A followed module does not move. | CONTROL is off. | Push CONTROL until it lights. |
+
+#### Good to know
+
+- The MIDI 2.0 tab is not in the console yet. This text is for the version that has it.
+
+### M5202 MIDI 2.0 Tree
+
+#### What it is for
+
+This module shows the same MIDI 2.0 devices as BROWSER, in order of bucket. MIDI is the Musical Instrument Digital Interface. Use it when you know where a module is, but not its number.
+
+#### How it works
+
+The devices of one bucket are together under the name of that bucket. The words in FIND of BROWSER also make this tree shorter. A push on a module puts its number in GENERATOR.
+
+#### On the face
+
+| No. | Control | What it does |
+|---|---|---|
+| 1 | **Buckets** | Show the name of each bucket and its number of devices. Push one to open or close it. |
+| 2 | **Modules** | In an open bucket. Show the number, bucket, module and port of each device. Push one to choose it for GENERATOR. |
+
+#### How to choose a module for a message
+
+1. Push the bucket of the module.
+2. Push the module.
+3. Look at TO in GENERATOR.
+
+**Result:** TO shows the number of that module.
+
+#### If something is wrong
+
+| What you see or hear | Why | What to do |
+|---|---|---|
+| The tree is empty. | The Tap does not run, or FIND has words that match nothing. | Look at the count line of BROWSER, and clear FIND. |
+| A bucket shows only a number. | The other device gave no name for its bucket. | Open it, and look at the port to see which device it is. |
+
+#### Good to know
+
+- The MIDI 2.0 tab is not in the console yet. This text is for the version that has it.
+
+### M5202 MIDI 2.0 Generator
+
+#### What it is for
+
+This module makes and sends one MIDI 2.0 message. MIDI is the Musical Instrument Digital Interface. Use it to test whether a device answers.
+
+#### How it works
+
+The three question keys write a complete message in the box, for the device at TO. You can change the message before you send it. SEND puts it on the MIDI 2.0 port of the Tap. The question and the answer show in the ANALYZER of MIDI 2.0.
+
+#### On the face
+
+| No. | Control | What it does |
+|---|---|---|
+| 1 | **TO** | The number of the device, in hexadecimal. An empty box is all devices. A push on a device in BROWSER or TREE fills it. |
+| 2 | **DISCOVERY** | Writes the question: who are you? |
+| 3 | **PROFILES** | Writes the question: which profiles do you have? |
+| 4 | **GET STATE** | Writes the question: what are your values now? |
+| 5 | **MESSAGE** | Shows the message in hexadecimal. It starts with F0 and ends with F7. |
+| 6 | **SEND** | Sends the message. |
+| 7 | **Error line** | Shows the reason when a message is refused. |
+
+#### How to ask a device for its values
+
+1. Push the device in BROWSER.
+2. Push GET STATE.
+3. Push SEND.
+4. Look at ANALYZER.
+
+**Result:** An OUT line shows the question, and an IN line shows the answer.
+
+#### How to ask who is there
+
+1. Clear TO.
+2. Push DISCOVERY.
+3. Push SEND.
+4. Look at HEARD in BROWSER.
+
+**Result:** Each MIDI 2.0 device answers with its own number.
+
+#### If something is wrong
+
+| What you see or hear | Why | What to do |
+|---|---|---|
+| The error line asks for a System Exclusive message. | MESSAGE is empty or has an error. | Push one of the question keys to write a correct message. Then push SEND. |
+| No answer comes. | The device does not support that question, or TO has the wrong number. | Push DISCOVERY first. Then pick the device again in BROWSER, because its number can change at a restart. |
+| SEND gives no error, but no OUT line comes. | The MIDI 2.0 port is not open. | Look for NOT RUNNING in BROWSER. |
+
+#### Good to know
+
+- The MIDI 2.0 tab is not in the console yet. This text is for the version that has it.
+<!-- /made:manual -->
+
 ## Front
 
 <!-- made:front -->

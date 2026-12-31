@@ -1,0 +1,578 @@
+{
+  "modules": [
+    {
+      "model": "M5202",
+      "name": "MIDI",
+      "purpose": "This module connects a MIDI (Musical Instrument Digital Interface) controller to the faders of the console. Use it to work the console from a fader box or from an audio workstation, and to let motor faders follow the console.",
+      "works": "The Audio Tap reads the MIDI input and moves the console. Each move of the console, from any hand, goes out as MIDI in the same way. On Linux and macOS the Tap also makes its own port, WBS XTM MIDI, so that a program on this computer can connect without hardware. MAP selects the language: WBS CC or Mackie HUI.",
+      "controls": [
+        {
+          "name": "ON",
+          "does": "Starts and stops the connection and the port WBS XTM MIDI. It starts off.",
+          "match": [
+            "[data-midi=\"on\"]"
+          ]
+        },
+        {
+          "name": "State line",
+          "does": "Shows PORTS WBS XTM MIDI, ON, OFF or NO MIDI ON THIS COMPUTER.",
+          "match": [
+            "[data-midi-state]"
+          ]
+        },
+        {
+          "name": "INPUT",
+          "does": "Selects the port that the console listens to: every input, WBS XTM MIDI only, or one port. BACK and NEXT step, and a push on the screen opens the list. It starts at every input.",
+          "match": [
+            "[data-step=\"midiIn\"]"
+          ]
+        },
+        {
+          "name": "OUTPUT",
+          "does": "Selects one port that also gets the moves of the console. It starts at WBS XTM MIDI only.",
+          "match": [
+            "[data-step=\"midiOut\"]"
+          ]
+        },
+        {
+          "name": "MAP",
+          "does": "Selects WBS CC, one MIDI channel for each console channel, or Mackie HUI. It starts at WBS CC.",
+          "match": [
+            "[data-step=\"midiMap\"]"
+          ]
+        },
+        {
+          "name": "BANK",
+          "does": "Selects the console channels that the controller works on: 16 with WBS CC, 8 with Mackie HUI. It starts at channel 1.",
+          "match": [
+            "[data-step=\"midiBank\"]"
+          ]
+        },
+        {
+          "name": "Map screen",
+          "does": "Shows which message moves which control.",
+          "match": [
+            "[data-midi-map]"
+          ]
+        },
+        {
+          "name": "Event lines",
+          "does": "Show the last events of the connection.",
+          "match": [
+            "[data-midi-log]"
+          ]
+        }
+      ],
+      "tasks": [
+        {
+          "title": "connect a fader box",
+          "steps": [
+            "Connect the box to this computer.",
+            "Push ON until it lights.",
+            "Step INPUT to the name of the box.",
+            "Step OUTPUT to the same name, if the box has motor faders or lamps.",
+            "Step MAP to Mackie HUI, or to WBS CC and set the box as the map screen shows.",
+            "Move a fader on the box."
+          ],
+          "result": "The console fader moves with the box."
+        },
+        {
+          "title": "connect an audio workstation on this computer",
+          "steps": [
+            "Push ON until it lights.",
+            "Step INPUT to WBS XTM MIDI only.",
+            "Select WBS XTM MIDI as input and output in the workstation.",
+            "Send CC 7 on MIDI channel 1."
+          ],
+          "result": "The fader of the first channel in BANK moves."
+        },
+        {
+          "title": "work on other channels",
+          "steps": [
+            "Look at BANK.",
+            "Push NEXT until it shows the channels that you want.",
+            "Move a fader on the controller."
+          ],
+          "result": "The controller works on the channels that BANK shows."
+        }
+      ],
+      "faults": [
+        {
+          "sign": "The state line shows NO TAP.",
+          "cause": "The Audio Tap does not run on this computer.",
+          "remedy": "Start the Ward-Beck Audio Tap on this computer. If you do not have it, push the NO TAP screen to download it."
+        },
+        {
+          "sign": "The state line shows NO MIDI ON THIS COMPUTER.",
+          "cause": "The system has no MIDI service.",
+          "remedy": "Install the MIDI support of the system, and start the Tap again."
+        },
+        {
+          "sign": "The controller moves, but the console does not.",
+          "cause": "ON is dark, the wrong INPUT is selected, or the MAP does not fit.",
+          "remedy": "Look at the message in ANALYZER. Its last words tell what the console did with it."
+        },
+        {
+          "sign": "The name of the port shows “(not plugged in)”.",
+          "cause": "The controller is not connected.",
+          "remedy": "Connect it. The Tap finds it again after some seconds."
+        },
+        {
+          "sign": "The controller works, but CONSOLE 1 has its port.",
+          "cause": "A port that CONSOLE 1 uses is left to that module.",
+          "remedy": "Set the port in CONSOLE 1 to None, or use another port here."
+        }
+      ],
+      "notes": [
+        "With WBS CC, CC 7 is the fader, CC 10 is PAN, CC 20 is CH ON and CC 21 is SOLO. Value 80 of CC 7 is unity.",
+        "With Mackie HUI, MUTE on the controller is CH ON off."
+      ]
+    },
+    {
+      "model": "M5202",
+      "name": "MIDI Analyzer",
+      "purpose": "This module shows each MIDI message with its meaning and with what the console did. MIDI is the Musical Instrument Digital Interface. Use it to find out what a controller sends, or why it does not move the console.",
+      "works": "The Audio Tap keeps the messages of all ports, in and out, for 5 min at most. The analyzer works also when ON is off in the MIDI module. The lamps, PORT and the kind keys only select what you see.",
+      "controls": [
+        {
+          "name": "Channel lamps 1 to 16",
+          "does": "Light at each message on that MIDI channel. Push one to see only that channel. Push it again to see all.",
+          "match": [
+            "[data-midi-ch]"
+          ]
+        },
+        {
+          "name": "PORT",
+          "does": "Selects one port, or every port. It starts at every port.",
+          "match": [
+            "[data-step=\"midiAnPort\"]"
+          ]
+        },
+        {
+          "name": "NOTE, CC, PB, PC, SYSEX and CLOCK",
+          "does": "Show or hide one kind of message. CC is control change, PB is pitch bend, PC is program change and SYSEX is system exclusive. All start on.",
+          "match": [
+            "[data-midi-kind]"
+          ]
+        },
+        {
+          "name": "PAUSE",
+          "does": "Stops the list. The key lights. Push it again to continue.",
+          "match": [
+            "[data-midi-an=\"pause\"]"
+          ]
+        },
+        {
+          "name": "CLEAR",
+          "does": "Empties the list.",
+          "match": [
+            "[data-midi-an=\"clear\"]"
+          ]
+        },
+        {
+          "name": "Rate line",
+          "does": "Shows the messages in one second. CLOCK and SENSE show when the port sends clock or active sensing.",
+          "match": [
+            "[data-midi-port]"
+          ]
+        },
+        {
+          "name": "STUCK line",
+          "does": "Names each note that started and did not stop.",
+          "match": [
+            "[data-midi-stuck]"
+          ]
+        },
+        {
+          "name": "Message list",
+          "does": "Shows the time, IN or OUT, the type, the channel, the data and the effect. Hold the pointer on a line to read the port and the bytes.",
+          "match": [
+            "[data-midi-strip]"
+          ]
+        }
+      ],
+      "tasks": [
+        {
+          "title": "find out what a knob sends",
+          "steps": [
+            "Step PORT to your controller.",
+            "Push CLOCK until it is dark, if clock messages fill the list.",
+            "Push CLEAR.",
+            "Turn the knob.",
+            "Read the type, the channel and the data."
+          ],
+          "result": "You know the message, such as CC 7 on CH 3."
+        },
+        {
+          "title": "find out why a control does not work",
+          "steps": [
+            "Push CLEAR.",
+            "Move the control on the controller.",
+            "Look for the new IN line.",
+            "Read the last words of the line."
+          ],
+          "result": "The words name the console control that moved, or the reason why nothing moved."
+        }
+      ],
+      "faults": [
+        {
+          "sign": "The rate line shows NO TAP.",
+          "cause": "The Audio Tap does not run on this computer.",
+          "remedy": "Start the Ward-Beck Audio Tap on this computer. If you do not have it, push the NO TAP screen to download it."
+        },
+        {
+          "sign": "No line comes when you move the controller.",
+          "cause": "The wrong port, channel or kind is selected, or PAUSE is lit.",
+          "remedy": "Step PORT to every port, push all kind keys on, and push the lit channel lamp and PAUSE."
+        },
+        {
+          "sign": "A line says “ignored (MIDI layer off)”.",
+          "cause": "ON is dark in the MIDI module.",
+          "remedy": "Push ON in the MIDI module."
+        },
+        {
+          "sign": "A line says “echo suppressed”.",
+          "cause": "The message is the Tap’s own, which came back from the controller.",
+          "remedy": "No action is necessary. This stops a loop."
+        },
+        {
+          "sign": "STUCK shows a note.",
+          "cause": "A key stays down, or its end message was lost.",
+          "remedy": "Push and release that key again."
+        }
+      ]
+    },
+    {
+      "model": "M5202",
+      "name": "Console 1",
+      "purpose": "This module connects a Softube Console 1 channel unit and its fader unit to the console. Use it to work one channel with real knobs: level, filter, equalizer and compressor.",
+      "works": "You pick a MIDI (Musical Instrument Digital Interface) port for each unit, in both directions. A track key on the unit selects a console channel, and the knobs then work on that channel. The equalizer and compressor keys switch the inserts of the channel in and out. Their knobs move the module that stands in the insert. The lamps and meters of the unit follow the console.",
+      "controls": [
+        {
+          "name": "CONSOLE 1 INPUT",
+          "does": "Selects the port that the channel unit sends to the Tap. BACK and NEXT step, and a push on the screen opens the list. It starts at None.",
+          "match": [
+            "[data-step=\"midiStripIn\"]"
+          ]
+        },
+        {
+          "name": "CONSOLE 1 OUTPUT",
+          "does": "Selects the port for the lamps and meters of the channel unit. It starts at None.",
+          "match": [
+            "[data-step=\"midiStripOut\"]"
+          ]
+        },
+        {
+          "name": "FADER INPUT",
+          "does": "Selects the port that the fader unit sends to the Tap. It starts at None.",
+          "match": [
+            "[data-step=\"midiFaderIn\"]"
+          ]
+        },
+        {
+          "name": "FADER OUTPUT",
+          "does": "Selects the port for the motors and lamps of the fader unit. It starts at None.",
+          "match": [
+            "[data-step=\"midiFaderOut\"]"
+          ]
+        },
+        {
+          "name": "State line",
+          "does": "Shows for each unit OPEN, INPUT OPEN, OUTPUT OPEN, NOT PLUGGED IN or NO PORT PICKED, and then the selected channel.",
+          "match": [
+            "[data-console1-state]"
+          ]
+        }
+      ],
+      "tasks": [
+        {
+          "title": "connect a Console 1 channel unit",
+          "steps": [
+            "Connect the unit to this computer.",
+            "Step CONSOLE 1 INPUT to the name of the unit.",
+            "Step CONSOLE 1 OUTPUT to the same name.",
+            "Look at the state line.",
+            "Push a track key on the unit.",
+            "Turn the volume knob."
+          ],
+          "result": "The state line shows OPEN and the channel, and the channel fader moves."
+        },
+        {
+          "title": "put an equalizer in a channel from the unit",
+          "steps": [
+            "Make sure that the channel has a flow.",
+            "Push the track key of the channel.",
+            "Push the equalizer key of the unit until it lights.",
+            "Turn its knobs."
+          ],
+          "result": "The equalizer of the channel is in, and its module follows the knobs."
+        }
+      ],
+      "faults": [
+        {
+          "sign": "The state line shows NO TAP.",
+          "cause": "The Audio Tap does not run on this computer.",
+          "remedy": "Start the Ward-Beck Audio Tap on this computer. If you do not have it, push the NO TAP screen to download it."
+        },
+        {
+          "sign": "The state line shows NOT PLUGGED IN.",
+          "cause": "The picked port is not on this computer.",
+          "remedy": "Connect the unit and make sure that it has power."
+        },
+        {
+          "sign": "The knobs do nothing, and the keys stay dark.",
+          "cause": "No channel is selected.",
+          "remedy": "Push a track key on the unit."
+        },
+        {
+          "sign": "The equalizer key lights, but the sound does not change.",
+          "cause": "The channel has no flow, or its module is switched off in the console.",
+          "remedy": "Give the channel a flow at the fader, and look at the equalizer module."
+        },
+        {
+          "sign": "The unit moves the console, but its lamps stay dark.",
+          "cause": "No OUTPUT is picked.",
+          "remedy": "Step the OUTPUT of that unit to its name."
+        }
+      ]
+    },
+    {
+      "model": "M5202",
+      "name": "MIDI 2.0 Browser",
+      "purpose": "This module lists the MIDI 2.0 devices: the modules of this Audio Tap and the devices that it hears. MIDI is the Musical Instrument Digital Interface. Use it to see who is there and to pick a device for a message.",
+      "works": "Each Tap module is one MIDI 2.0 device with a number of its own. The Tap asks every 10 s which devices are there. Before the first DISCOVER, it speaks only with other Taps. After it, the Tap also asks all other MIDI ports of this computer. An identical module of another Tap is followed: its changes come to this Tap.",
+      "controls": [
+        {
+          "name": "DISCOVER",
+          "does": "Asks all MIDI devices on this computer to answer.",
+          "match": [
+            "[data-midi2=\"discover\"]"
+          ]
+        },
+        {
+          "name": "CONTROL",
+          "does": "Permits received values to change the modules of this Tap. It starts on at each start of the Tap.",
+          "match": [
+            "[data-midi2=\"control\"]"
+          ]
+        },
+        {
+          "name": "FIND",
+          "does": "Shows only the devices that have your text in the number, bucket, module or port.",
+          "match": [
+            "[data-midi2-find]"
+          ]
+        },
+        {
+          "name": "Count line",
+          "does": "Shows the number of OWN and HEARD devices. NOT RUNNING means that the MIDI 2.0 port is not open.",
+          "match": [
+            "[data-midi2-count]"
+          ]
+        },
+        {
+          "name": "Device list",
+          "does": "Shows the number, the bucket, the module and the port of each device, 200 at most. THIS TAP is your own. FOLLOWED is an identical module. Push a line to put its number in GENERATOR.",
+          "match": [
+            "[data-midi2-list]"
+          ]
+        }
+      ],
+      "tasks": [
+        {
+          "title": "find a MIDI 2.0 device",
+          "steps": [
+            "Connect the device to this computer.",
+            "Push DISCOVER.",
+            "Look at HEARD on the count line.",
+            "Type a part of its name in FIND."
+          ],
+          "result": "The device is in the list with its number."
+        },
+        {
+          "title": "let two Taps follow each other",
+          "steps": [
+            "Start the Tap on both sides and connect their MIDI ports.",
+            "Look for the word FOLLOWED on the lines.",
+            "Push CONTROL until it lights.",
+            "Move a control on the other Tap."
+          ],
+          "result": "The same control moves on this Tap."
+        }
+      ],
+      "faults": [
+        {
+          "sign": "The count line shows NO TAP.",
+          "cause": "The Audio Tap does not run on this computer.",
+          "remedy": "Start the Ward-Beck Audio Tap on this computer. If you do not have it, push the NO TAP screen to download it."
+        },
+        {
+          "sign": "The count line shows NOT RUNNING.",
+          "cause": "The system is not Linux, or the install profile does not announce.",
+          "remedy": "Use a Tap on Linux with a profile that announces."
+        },
+        {
+          "sign": "A device is connected, but it is not in the list.",
+          "cause": "It does not support MIDI 2.0 discovery.",
+          "remedy": "Use the MIDI module for a MIDI 1.0 controller."
+        },
+        {
+          "sign": "A followed module does not move.",
+          "cause": "CONTROL is off.",
+          "remedy": "Push CONTROL until it lights."
+        }
+      ],
+      "notes": [
+        "The MIDI 2.0 tab is not in the console yet. This text is for the version that has it."
+      ]
+    },
+    {
+      "model": "M5202",
+      "name": "MIDI 2.0 Tree",
+      "purpose": "This module shows the same MIDI 2.0 devices as BROWSER, in order of bucket. MIDI is the Musical Instrument Digital Interface. Use it when you know where a module is, but not its number.",
+      "works": "The devices of one bucket are together under the name of that bucket. The words in FIND of BROWSER also make this tree shorter. A push on a module puts its number in GENERATOR.",
+      "controls": [
+        {
+          "name": "Buckets",
+          "does": "Show the name of each bucket and its number of devices. Push one to open or close it.",
+          "match": [
+            "summary"
+          ]
+        },
+        {
+          "name": "Modules",
+          "where": "In an open bucket",
+          "does": "Show the number, bucket, module and port of each device. Push one to choose it for GENERATOR.",
+          "match": [
+            "[data-midi2-unique]"
+          ]
+        }
+      ],
+      "tasks": [
+        {
+          "title": "choose a module for a message",
+          "steps": [
+            "Push the bucket of the module.",
+            "Push the module.",
+            "Look at TO in GENERATOR."
+          ],
+          "result": "TO shows the number of that module."
+        }
+      ],
+      "faults": [
+        {
+          "sign": "The tree is empty.",
+          "cause": "The Tap does not run, or FIND has words that match nothing.",
+          "remedy": "Look at the count line of BROWSER, and clear FIND."
+        },
+        {
+          "sign": "A bucket shows only a number.",
+          "cause": "The other device gave no name for its bucket.",
+          "remedy": "Open it, and look at the port to see which device it is."
+        }
+      ],
+      "notes": [
+        "The MIDI 2.0 tab is not in the console yet. This text is for the version that has it."
+      ]
+    },
+    {
+      "model": "M5202",
+      "name": "MIDI 2.0 Generator",
+      "purpose": "This module makes and sends one MIDI 2.0 message. MIDI is the Musical Instrument Digital Interface. Use it to test whether a device answers.",
+      "works": "The three question keys write a complete message in the box, for the device at TO. You can change the message before you send it. SEND puts it on the MIDI 2.0 port of the Tap. The question and the answer show in the ANALYZER of MIDI 2.0.",
+      "controls": [
+        {
+          "name": "TO",
+          "does": "The number of the device, in hexadecimal. An empty box is all devices. A push on a device in BROWSER or TREE fills it.",
+          "match": [
+            "[data-midi2-to]"
+          ]
+        },
+        {
+          "name": "DISCOVERY",
+          "does": "Writes the question: who are you?",
+          "match": [
+            "[data-midi2=\"inquiry\"]"
+          ]
+        },
+        {
+          "name": "PROFILES",
+          "does": "Writes the question: which profiles do you have?",
+          "match": [
+            "[data-midi2=\"profiles\"]"
+          ]
+        },
+        {
+          "name": "GET STATE",
+          "does": "Writes the question: what are your values now?",
+          "match": [
+            "[data-midi2=\"state\"]"
+          ]
+        },
+        {
+          "name": "MESSAGE",
+          "does": "Shows the message in hexadecimal. It starts with F0 and ends with F7.",
+          "match": [
+            "[data-midi2-bytes]"
+          ]
+        },
+        {
+          "name": "SEND",
+          "does": "Sends the message.",
+          "match": [
+            "[data-midi2=\"send\"]"
+          ]
+        },
+        {
+          "name": "Error line",
+          "does": "Shows the reason when a message is refused.",
+          "match": [
+            "[data-midi2-sent]"
+          ]
+        }
+      ],
+      "tasks": [
+        {
+          "title": "ask a device for its values",
+          "steps": [
+            "Push the device in BROWSER.",
+            "Push GET STATE.",
+            "Push SEND.",
+            "Look at ANALYZER."
+          ],
+          "result": "An OUT line shows the question, and an IN line shows the answer."
+        },
+        {
+          "title": "ask who is there",
+          "steps": [
+            "Clear TO.",
+            "Push DISCOVERY.",
+            "Push SEND.",
+            "Look at HEARD in BROWSER."
+          ],
+          "result": "Each MIDI 2.0 device answers with its own number."
+        }
+      ],
+      "faults": [
+        {
+          "sign": "The error line asks for a System Exclusive message.",
+          "cause": "MESSAGE is empty or has an error.",
+          "remedy": "Push one of the question keys to write a correct message. Then push SEND."
+        },
+        {
+          "sign": "No answer comes.",
+          "cause": "The device does not support that question, or TO has the wrong number.",
+          "remedy": "Push DISCOVERY first. Then pick the device again in BROWSER, because its number can change at a restart."
+        },
+        {
+          "sign": "SEND gives no error, but no OUT line comes.",
+          "cause": "The MIDI 2.0 port is not open.",
+          "remedy": "Look for NOT RUNNING in BROWSER."
+        }
+      ],
+      "notes": [
+        "The MIDI 2.0 tab is not in the console yet. This text is for the version that has it."
+      ]
+    }
+  ]
+}
