@@ -445,41 +445,7 @@ Hold the model number M5202 for 0.6 s: the board opens.
 <!-- made:use -->
 Open the XTM at [#discovery-10](https://xtm.wbsps.ca/#discovery-10) and [#discovery](https://xtm.wbsps.ca/#discovery). The [Ward-Beck Audio Tap](https://github.com/WardBeckSystems/Ward-Beck-Audio-Tap) must run on the same computer.
 
-**M5202 MIDI**
-
-1. PUSH ON until the key lights.
-2. PICK your controller at INPUT.
-3. PICK the map of your controller at MAP.
-4. PICK the console channels at BANK.
-5. WATCH the faders follow your controller.
-
-**M5202 MIDI Analyzer**
-
-1. PICK a port at PORT.
-2. PUSH a channel lamp for that channel alone.
-3. PUSH NOTE to hide or show notes.
-4. PUSH PAUSE to stop the list.
-5. WATCH each message and what it moved.
-
-**M5202 MIDI 2.0 Browser**
-
-1. PUSH DISCOVER to ask who is there.
-2. TYPE in FIND to shorten the list.
-3. PUSH CONTROL to follow identical modules.
-4. WATCH the list fill.
-
-**M5202 MIDI 2.0 Tree**
-
-1. PICK a bucket to open it.
-2. PICK a module to choose it.
-3. WATCH its number go to the GENERATOR.
-
-**M5202 MIDI 2.0 Generator**
-
-1. TYPE a device number at TO.
-2. PUSH DISCOVERY, PROFILES or GET STATE.
-3. PUSH SEND to send the message.
-4. WATCH the ANALYZER.
+The steps of each job are in the [Manual](#manual).
 <!-- /made:use -->
 
 ## Controls
