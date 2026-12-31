@@ -104,7 +104,7 @@ flowchart LR
 |---|---|---|---|
 | MIDI 2.0 PORT IN | input | Linux ALSA client 'WBS2 <identifier>'; other Taps joined every 2 s, other devices after DISCOVER; long System Exclusive gathered | – |
 | ENVELOPE DECODE | processor | Discovery, profile inquiry and on/off, property get, set and subscription | – |
-| MODULE DEVICES | processor | One MIDI 2.0 device per module of each bucket: ResourceList, DeviceInfo, State; follows an identical module of another Tap | – |
+| MODULE DEVICES | processor | One MIDI 2.0 device per module of each bucket: ResourceList, DeviceInfo, X-State, X-ParameterList, X-Blocks; follows an identical module of another Tap | – |
 | CONTROL AND PROFILE | switch | Sets only while CONTROL is on (POST /api/midi2) and the module's profile is enabled | – |
 | PARAMETER REGISTRY | store | Sets go to the registry; its changes are read every 200 ms and notified to subscribers | – |
 | GENERATOR, DISCOVER | generator | A typed F0 … F7 message, or a discovery inquiry (also every 10 s) | – |

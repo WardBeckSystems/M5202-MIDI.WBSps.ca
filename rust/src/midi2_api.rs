@@ -7,14 +7,48 @@
 
 use crate::midi2_node::{Node, MANUFACTURER_IDENTIFIER};
 use serde_json::{json, Map, Value};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::{Mutex, MutexGuard, OnceLock};
 
 static CONTROL: AtomicBool = AtomicBool::new(true);
 static RUNNING: AtomicBool = AtomicBool::new(false);
 static DISCOVER: AtomicBool = AtomicBool::new(false);
 
+/// The most messages of the generator that wait to be sent.
+const MOST_WAITING: usize = 256;
+
+/// The protocol of the UMP (Universal MIDI Packet) port: 0 while there is none, else 1 (MIDI 1.0) or 2 (MIDI 2.0).
+static PACKET_PROTOCOL: AtomicU8 = AtomicU8::new(0);
+/// True when the sequencer was told the endpoint and its function block.
+static REGISTERED: AtomicBool = AtomicBool::new(false);
+
 static GIVEN: OnceLock<String> = OnceLock::new();
+static NAMED: OnceLock<String> = OnceLock::new();
+/// True in a first run: the port joins no other client, it only answers the ones that join it.
+static ALONE: AtomicBool = AtomicBool::new(false);
+
+/// The name of the sequencer client: "WBS2 <identifier>", or the name that a test gave.
+fn client_name() -> String {
+    NAMED.get().cloned().unwrap_or_else(|| format!("WBS2 {}", identifier()))
+}
+
+/// Runs the port under a given identifier and client name. Why: a first run of the UMP port beside a running Tap must
+/// not be joined by it, and Taps join each client whose name starts with "WBS2 ".
+#[cfg(target_os = "linux")]
+pub fn run_named(identifier: String, name: String) -> Result<(), String> {
+    let _ = GIVEN.set(identifier);
+    let _ = NAMED.set(name);
+    ALONE.store(true, Ordering::Relaxed);
+    RUNNING.store(true, Ordering::Relaxed);
+    let result = port::run();
+    RUNNING.store(false, Ordering::Relaxed);
+    result
+}
+
+/// Lays these parameters out as the devices of the port. Why: the first-run example has no Tap behind it.
+pub fn lay(parameters: Vec<wbs_plugin::params::Parameter>) {
+    node().lay(parameters.into_iter());
+}
 
 fn identifier() -> &'static str {
     GIVEN.get().map_or_else(|| crate::bucket_midi::unique_identifier(), String::as_str)
@@ -42,6 +76,11 @@ pub fn status() -> Value {
     listing["running"] = json!(RUNNING.load(Ordering::Relaxed));
     listing["control"] = json!(CONTROL.load(Ordering::Relaxed));
     listing["manufacturer_identifier"] = json!(MANUFACTURER_IDENTIFIER);
+    // the packet port: none (the MIDI 1.0 port carries the messages), or its protocol and if the sequencer knows the endpoint
+    listing["packets"] = match PACKET_PROTOCOL.load(Ordering::Relaxed) {
+        0 => Value::Null,
+        protocol => json!({"protocol": if protocol == 2 { "MIDI 2.0" } else { "MIDI 1.0" }, "registered": REGISTERED.load(Ordering::Relaxed)}),
+    };
     listing
 }
 
@@ -66,7 +105,16 @@ pub fn control(request: &Map<String, Value>) -> Result<Value, String> {
         DISCOVER.store(true, Ordering::Relaxed);
     }
     if let Some(text) = request.get("send").and_then(Value::as_str) {
-        outbox().push(bytes_of(text).ok_or("send: a System Exclusive message in hexadecimal, F0 … F7")?);
+        let bytes = bytes_of(text).ok_or("send: a System Exclusive message in hexadecimal, F0 … F7")?;
+        // nothing empties the queue while the port does not run, and a full one is not added to (tools issue 41)
+        if !RUNNING.load(Ordering::Relaxed) {
+            return Err("send: the MIDI 2.0 port does not run".into());
+        }
+        let mut waiting = outbox();
+        if waiting.len() >= MOST_WAITING {
+            return Err("send: too many messages wait".into());
+        }
+        waiting.push(bytes);
     }
     Ok(status())
 }
@@ -142,6 +190,8 @@ mod port {
         fn say(&mut self, bytes: Vec<u8>);
         /// The complete messages that have arrived, each with the client and port that sent it.
         fn hear(&mut self) -> Vec<((i32, i32), Vec<u8>)>;
+        /// Sends the control changes with 32 bits that the layer has for the port. A MIDI 1.0 port has none.
+        fn say_control_changes(&mut self) {}
     }
 
     const CAPABILITIES: PortCap = PortCap::READ.union(PortCap::SUBS_READ).union(PortCap::WRITE).union(PortCap::SUBS_WRITE);
@@ -214,12 +264,23 @@ mod port {
             }
         }
 
+        fn say_control_changes(&mut self) {
+            for change in crate::layer::take_control_changes() {
+                self.port.send(&change.words());
+            }
+        }
+
         fn hear(&mut self) -> Vec<((i32, i32), Vec<u8>)> {
             let mut heard = Vec::new();
             while let Some((source, words)) = self.port.receive() {
-                for answer in crate::midi2_ump::answers(&words, &self.endpoint) {
+                let before = self.endpoint.protocol;
+                for answer in crate::midi2_ump::answers(&words, &mut self.endpoint) {
                     self.port.send(&answer);
                 }
+                if self.endpoint.protocol != before {
+                    self.chose();
+                }
+                self.channel_voice(&words);
                 let source = (i32::from(source.client), i32::from(source.port));
                 if let Some((group, message)) = self.gatherers.entry(source).or_default().take(&words) {
                     self.group = group;
@@ -230,15 +291,49 @@ mod port {
         }
     }
 
+    impl Packets {
+        /// A peer chose the other protocol: the sequencer is told, and the layer sends 32 bits or stops.
+        fn chose(&mut self) {
+            let protocol = self.endpoint.protocol;
+            if let Err(error) = self.port.set_protocol(protocol) {
+                wbs_log::warn("MIDI", &format!("MIDI 2.0: the protocol stays: {error}"));
+                self.endpoint.protocol = if protocol == crate::midi2_ump::MIDI_2_0 { crate::midi2_ump::MIDI_1_0 } else { crate::midi2_ump::MIDI_2_0 };
+                return;
+            }
+            REGISTERED.store(self.port.register(&self.endpoint).is_ok(), Ordering::Relaxed);
+            PACKET_PROTOCOL.store(protocol, Ordering::Relaxed);
+            crate::layer::set_high_resolution(protocol == crate::midi2_ump::MIDI_2_0);
+            wbs_log::information("MIDI", &format!("MIDI 2.0: a peer chose the MIDI {protocol}.0 Protocol"));
+        }
+
+        /// A control change with 32 bits moves the console through the layer, once a peer chose the MIDI 2.0
+        /// Protocol. In the MIDI 1.0 Protocol the port carries System Exclusive only: the layer's own pair
+        /// ("WBS XTM MIDI") is where a control change of 7 bits goes, and it must not move the console two times.
+        fn channel_voice(&self, words: &[u32]) {
+            if self.endpoint.protocol != crate::midi2_ump::MIDI_2_0 {
+                return;
+            }
+            if let Some(change) = crate::midi2_ump::ControlChange::of(words) {
+                crate::layer::on_control_change(change);
+            }
+        }
+    }
+
     fn packets(name: &std::ffi::CStr) -> Result<Packets, String> {
-        let port = crate::midi2_ump_port::Port::open(name, c"MIDI 2.0", CAPABILITIES.bits(), KIND.bits())?;
+        let port = crate::midi2_ump_port::Port::open(name, c"MIDI 2.0", CAPABILITIES.bits() | crate::midi2_ump_port::CAPABILITY_ENDPOINT, KIND.bits() | crate::midi2_ump_port::KIND_PACKETS)?;
         let endpoint = crate::midi2_ump::Endpoint {
             name: name.to_string_lossy().into_owned(),
             product_instance: identifier().bytes().filter(u8::is_ascii_graphic).take(16).map(char::from).collect(),
             manufacturer: MANUFACTURER_IDENTIFIER,
             revision: [0; 4],
             block_name: "Ward-Beck modules".into(),
+            protocol: crate::midi2_ump::MIDI_1_0,
         };
+        match port.register(&endpoint) {
+            Ok(()) => REGISTERED.store(true, Ordering::Relaxed),
+            Err(error) => wbs_log::warn("MIDI", &format!("MIDI 2.0: the sequencer was not told the endpoint: {error}")),
+        }
+        PACKET_PROTOCOL.store(endpoint.protocol, Ordering::Relaxed);
         Ok(Packets { port, endpoint, gatherers: HashMap::new(), group: 0 })
     }
 
@@ -291,7 +386,7 @@ mod port {
     pub fn run() -> Result<(), String> {
         let fault = |error: alsa::Error| error.to_string();
         let sequencer = Seq::open(None, None, true).map_err(fault)?;
-        let name = std::ffi::CString::new(format!("WBS2 {}", identifier())).map_err(|error| error.to_string())?;
+        let name = std::ffi::CString::new(client_name()).map_err(|error| error.to_string())?;
         let mut transport = transport(&sequencer, &name)?;
         let (own, port) = transport.address();
         let mut joined = HashMap::new();
@@ -311,7 +406,9 @@ mod port {
             everyone |= pushed;
             if pushed || at.duration_since(looked) >= Duration::from_secs(2) {
                 looked = at;
-                join(&sequencer, own, port, everyone, &mut joined);
+                if !ALONE.load(Ordering::Relaxed) {
+                    join(&sequencer, own, port, everyone, &mut joined);
+                }
                 // a port that is gone takes its devices with it
                 joined.retain(|(client, number), name| {
                     let there = sequencer.get_any_port_info(Addr { client: *client, port: *number }).is_ok();
@@ -340,7 +437,10 @@ mod port {
             for bytes in waiting.drain(..waiting.len().min(32)) {
                 say(transport.as_mut(), bytes);
             }
+            transport.say_control_changes();
             if wbs_common::is_shutting_down() {
+                PACKET_PROTOCOL.store(0, Ordering::Relaxed);
+                crate::layer::set_high_resolution(false);
                 say_farewell(|bytes| say(transport.as_mut(), bytes));
                 return Ok(());
             }
@@ -354,6 +454,17 @@ mod tests {
     use super::*;
     use std::time::Duration;
     use wbs_plugin::params::Parameter;
+
+    /// Why: nothing empties the queue while the port does not run, so a send must not add to it (tools issue 41).
+    #[test]
+    fn a_send_is_refused_while_the_port_does_not_run() {
+        let request = |text: &str| serde_json::from_str::<Map<String, Value>>(text).unwrap();
+        assert!(!RUNNING.load(Ordering::Relaxed));
+        assert_eq!(control(&request(r#"{"send": "F0 7E 7F F7"}"#)).unwrap_err(), "send: the MIDI 2.0 port does not run");
+        assert!(outbox().is_empty());
+        assert!(control(&request(r#"{"send": "F0 80 F7"}"#)).unwrap_err().starts_with("send: a System Exclusive message"));
+        assert!(control(&request(r#"{"discover": true}"#)).is_ok());
+    }
 
     /// Why: saying a message notes it in the node, so the node must be free while the farewell is said.
     /// No port is opened; a locked node shows as a time-out.

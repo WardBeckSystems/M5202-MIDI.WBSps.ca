@@ -785,8 +785,19 @@ or send to it, so one knob moves one target.
 
 The Audio Tap answers them: `rust/src/midi2_api.rs` (port and paths), `midi2_node.rs` (one device for each module) and
 `midi2.rs` (the MIDI-CI (Capability Inquiry) messages). A device answers discovery, endpoint inquiry, profile inquiry and
-On / Off, and property exchange (`ResourceList` with the JSON Schema of `State`, `DeviceInfo`, `State`, subscriptions), in
-ASCII or Mcoded7. It refuses what it cannot do with a NAK (negative acknowledge), takes a new MUID (MIDI Unique
+On / Off, and property exchange (`ResourceList` with the JSON Schema of `X-State`, `DeviceInfo`, `X-State`,
+`X-ParameterList`, `X-Blocks`, subscriptions to `X-State`), in ASCII or Mcoded7.
+
+| Resource | What |
+|---|---|
+| `X-State` | `{"parameters": {path: value}}`: every value of the module. Get, partial Set, Subscribe. Before 26.12.31 its name was `State`, which the standard keeps for another use (a whole-device state for save and recall); `State` is still answered the same way for one release (Get, Set, Subscribe), and is no longer listed. |
+| `X-ParameterList` | The tree of the module as a list, in the order of every control protocol of the Tap: each input first (`source`, `state`, `level_db`), then the named parameters, then bare numbered controls. Each entry: `path`, `label`, `kind`, `group` (`input`, `parameter` or `numbered control`), `readOnly`, `value` (null while the Tap does not know it), and the range, unit or options. It is given in pages: `offset` and `limit` in the request header, `totalCount` in the reply header. |
+| `X-Blocks` | The blocks of the module (BLOCKS.md). |
+
+A request that the device cannot serve gets its status: 404 for a resource it has not got (also a subscription to one),
+400 for a bad `offset` or `limit`, 415 for an encoding it has not got, 429 when 64 devices follow the module already.
+What the device keeps of others has a limit: 2048 devices heard (the oldest is forgotten), 64 followers a module, 64
+messages in parts at a time, each given up after 30 seconds. It refuses what it cannot do with a NAK (negative acknowledge), takes a new MUID (MIDI Unique
 Identifier) at every start and after a collision, and sends Invalidate MUID when the Tap stops. A partial Set of `State`
 takes `{"parameters": {path: value}}` or JSON Pointer keys (`{"/parameters/faders~11~1level": -9.0}`); followers are told
 in the pointer form.
@@ -794,13 +805,31 @@ in the pointer form.
 **UMP (Universal MIDI Packet) transport**, off unless the Tap starts with `WBS_MIDI2_UMP=1`: a UMP port of the ALSA
 (Advanced Linux Sound Architecture) sequencer (Linux 6.5, alsa-lib 1.2.10 or later), else the MIDI 1.0 port as before.
 `midi2_ump.rs` sends System Exclusive as 64-bit packets and answers Endpoint Discovery, Stream Configuration and Function
-Block Discovery (one block, group 1, MIDI 1.0 Protocol, so no 32-bit control change is sent or received; the message and
-its scaling are in the code for later). `midi2_ump_port.rs` is the port. ALSA's own endpoint and block information is not
-registered.
+Block Discovery (one block, group 1). `midi2_ump_port.rs` is the port; it also tells the sequencer the endpoint and the
+function block (`snd_seq_set_ump_endpoint_info`, `snd_seq_set_ump_block_info`), so `snd_seq_get_ump_endpoint_info` of
+another program gives them.
 
-The messages are covered by unit tests, and were run once against JUCE `midi_ci` ([XTM issue 259](https://github.com/WardBeckSystems/XTM.WBSps.ca/issues/259)).
-**Not tested:** either ALSA port (the UMP port has never been opened), another MIDI 2.0 device, CoreMIDI. The manufacturer
-identifier is the development one, 7D: registering one with the MIDI Association is the owner's step.
+**Protocol.** The endpoint starts in the MIDI 1.0 Protocol and says that it can do both. A Stream Configuration Request
+for the MIDI 2.0 Protocol is taken (and answered with the Stream Configuration Notification; a request for timestamps
+is not taken); the sequencer client changes with it. `GET /api/midi2` shows it: `"packets": {"protocol": "MIDI 2.0",
+"registered": true}` (`null` while the port is the MIDI 1.0 one).
+
+**The control change with 32 bits.** While the endpoint is in the MIDI 2.0 Protocol and the MIDI layer is on with MAP
+WBS CC, a MIDI 2.0 Control Change on the packet port moves the console as the same CC does on `WBS XTM MIDI`, with all
+32 bits of its value: MIDI channel n of the bank is console channel BANK + n, the controllers are those of the map
+above. Each change of the console goes out there as a MIDI 2.0 Control Change with 32 bits (also a change too small
+for the 7 bits of MIDI 1.0); its echo is dropped. The analyzer shows the message on the port `WBS2 MIDI 2.0` with its
+7 highest bits, and `(32 bits)` in what was done. The HUI map has no 32-bit form. In the MIDI 1.0 Protocol the packet
+port carries System Exclusive only.
+
+The messages are covered by unit tests, and were run once against JUCE `midi_ci` ([XTM issue 259](https://github.com/WardBeckSystems/XTM.WBSps.ca/issues/259)),
+before `State` became `X-State`: [test/conformance](test/conformance) asks by the new names now and was not run again.
+The UMP port had its first run on a live sequencer on 2026-12-31 (Linux 7.0, alsa-lib 1.2.11, no root and no kernel
+module to load), against a second implementation written in C on alsa-lib alone: [test/ump](test/ump), 14 checks of 14.
+**Not tested:** the MIDI 1.0 ALSA port against another program, another maker's MIDI 2.0 device or host, a USB MIDI 2.0
+device, CoreMIDI (the port is for Linux only: on macOS and Windows there is no MIDI 2.0 port). The manufacturer
+identifier is the development one, 7D: registering one with the MIDI Association is the owner's step; in the code it is
+one constant, `MANUFACTURER_IDENTIFIER` in `rust/src/midi2_node.rs`, which the profile generator reads.
 
 The MIDI 2.0 profile of this module is also a draft: [midi/README.md](midi/README.md) and [midi/profile.json](midi/profile.json).
 `tools/midi2_profiles.py` of the WBSps.ca workspace generates the two files. Do not edit them by hand. The profile covers the

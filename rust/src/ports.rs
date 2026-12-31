@@ -25,6 +25,12 @@ use std::time::Duration;
 /// Why: each client that the Tap opens has this prefix, so the scans can leave them out.
 pub const OWN: &str = "WBS XTM MIDI";
 
+/// The name of the Tap's own UMP (Universal MIDI Packet) port in the analyzer and the layer: the port "MIDI 2.0" of
+/// the client "WBS2 <identifier>" (midi2_api.rs), where WBS (Ward-Beck Systems) names the maker.
+///
+/// Why: the analyzer row of a control change with 32 bits names the port that it came from.
+pub const OWN_PACKETS: &str = "WBS2 MIDI 2.0";
+
 /// Tells if this Tap opened the port itself (and so it is not a device). Why: the Tap must not discover itself.
 pub fn is_own_port(name: &str) -> bool {
     name.starts_with(OWN) || is_bucket_port(name)

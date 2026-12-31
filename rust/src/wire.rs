@@ -100,7 +100,8 @@ pub fn sysex_hexadecimal(bytes: &[u8]) -> String {
 /// Why: a half-formed SysEx must not go to a port.
 pub fn parse_sysex(text: &str) -> Option<Vec<u8>> {
     let digits: String = text.chars().filter(|character| !character.is_whitespace()).collect();
-    if digits.len() < 4 || !digits.len().is_multiple_of(2) {
+    // not ASCII (American Standard Code for Information Interchange): no hexadecimal, and a cut inside one of its characters would stop the thread (tools issue 41)
+    if !digits.is_ascii() || digits.len() < 4 || !digits.len().is_multiple_of(2) {
         return None;
     }
     let bytes = (0..digits.len()).step_by(2).map(|offset| u8::from_str_radix(&digits[offset..offset + 2], 16).ok()).collect::<Option<Vec<u8>>>()?;
@@ -223,6 +224,15 @@ mod tests {
         let (path, payload) = input_message(&lcd).unwrap();
         assert_eq!(path, SYSEX);
         assert_eq!(output_message(&format!("Output/Dev3/{path}"), &payload), Some((3, lcd.to_vec())));
+    }
+
+    /// Why: a cut inside a character that is not ASCII stopped the request's thread (tools issue 41).
+    #[test]
+    fn a_sysex_text_that_is_not_ascii_is_refused() {
+        assert_eq!(parse_sysex("F0 é7 F7"), None);
+        assert_eq!(parse_sysex("F0 ௫ 00 F7"), None);
+        assert_eq!(parse_sysex("éé"), None);
+        assert_eq!(parse_sysex("f0 01 f7"), Some(vec![0xF0, 0x01, 0xF7]));
     }
 
     #[test]

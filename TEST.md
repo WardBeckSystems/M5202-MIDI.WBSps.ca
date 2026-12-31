@@ -42,8 +42,21 @@ What `aconnect -l` shows (Linux):
 
 The MIDI 2.0 faces (NMOS ▸ MIDI 2.0) have no automated test of their own. Their engine (`rust/src/midi2*.rs`) is in `cargo test`; the ALSA ports are not tested. `rust/src/no_port_tests.rs` runs the threads in a process with no sequencer, so no port is made: the exit waits for the MIDI 2.0 thread, a quiet Tap starts none, and the worker follows the ports that a control surface claims.
 
-By hand, the UMP (Universal MIDI Packet) port: start the Tap with `WBS_MIDI2_UMP=1`; `aconnect -l` lists `WBS2 <identifier>`
-as a UMP client, the log says nothing of "without UMP", and a MIDI 2.0 host finds the endpoint and its devices. Not done yet.
+## The UMP (Universal MIDI Packet) port on a live sequencer
+
+`test/ump/run.sh` builds the example `ump_first_run` (the Tap's own port code with a console of one channel behind it,
+no Tap) and `ump_peer.c` (a second implementation: alsa-lib only, its own packet code), runs the two against each other
+on the ALSA sequencer of the computer, and `check.py` reads what they printed. It needs cargo, cc, the alsa-lib headers
+and a kernel with `CONFIG_SND_SEQ_UMP`; no root. Both clients have names that start with `WBS XTM MIDI`, which a
+running Tap never joins, so a Tap on the same computer is left alone. The 14 checks: the sequencer was told the
+endpoint and the block; Endpoint, Device Identity, Name, Product Instance, Stream Configuration and Function Block
+notifications; a MIDI-CI Reply to Discovery put together from its packets; the MIDI 2.0 Protocol asked for and taken
+(also by the sequencer); a control change with 32 bits moves the console's PAN to a value that 7 bits cannot say; a
+change of the console goes out with 32 bits; the MIDI 1.0 Protocol asked for and taken. Run on 2026-12-31: 14 of 14.
+
+By hand, with a Tap: start it with `WBS_MIDI2_UMP=1`; `aconnect -l` lists `WBS2 <identifier>`, the log says nothing of
+"without UMP", `GET /api/midi2` has `"packets": {"protocol": "MIDI 1.0", "registered": true}`, and a MIDI 2.0 host finds
+the endpoint and its devices. Not done with a Tap, and not with a host of another maker.
 
 ## Conformance of MIDI 2.0 with a second implementation
 

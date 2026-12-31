@@ -7,7 +7,8 @@
 use crate::analyzer::{self, Direction};
 use crate::configuration::Configuration;
 use crate::map::{self, Control, Hui, Map, CONTROLS};
-use crate::ports::OWN;
+use crate::midi2_ump::{self, ControlChange};
+use crate::ports::{OWN, OWN_PACKETS};
 use crate::{hexadecimal, log, wire};
 use midir::MidiOutputConnection;
 use serde_json::Value;
@@ -38,6 +39,15 @@ pub(crate) struct Live {
     pub(crate) touched: [Option<Instant>; 8],
     /// The ports that a control surface of the Tap is picked on.
     pub(crate) claimed: Claimed,
+    /// True while the Tap's UMP (Universal MIDI Packet) port speaks the MIDI 2.0 Protocol: each change of the console
+    /// then also goes out there as a control change with 32 bits.
+    pub(crate) high_resolution: bool,
+    /// The control changes with 32 bits that wait for the UMP port (midi2_api.rs takes them).
+    pub(crate) changes_out: VecDeque<ControlChange>,
+    /// The control changes with 32 bits that were sent, to find their echo.
+    pub(crate) changes_sent: VecDeque<(ControlChange, Instant)>,
+    /// The console values that the UMP port last said or heard, each with all its digits.
+    pub(crate) known_wide: HashMap<(usize, Control), f64>,
 }
 
 /// The names of the ports that a control surface holds: the layer does not listen to the inputs or send to the outputs,
@@ -67,7 +77,7 @@ pub(crate) fn claimed_ports() -> Claimed {
 /// Gives the conversion state, locked. Why: the inputs' threads, the worker and the API (Application Programming Interface) share it.
 pub(crate) fn live() -> MutexGuard<'static, Live> {
     static LIVE: OnceLock<Mutex<Live>> = OnceLock::new();
-    LIVE.get_or_init(|| Mutex::new(Live { configuration: Configuration::default(), known: HashMap::new(), hui: Hui::default(), own_output: None, outputs: Vec::new(), sent: VecDeque::new(), touched: [None; 8], claimed: Claimed::default() }))
+    LIVE.get_or_init(|| Mutex::new(Live { configuration: Configuration::default(), known: HashMap::new(), hui: Hui::default(), own_output: None, outputs: Vec::new(), sent: VecDeque::new(), touched: [None; 8], claimed: Claimed::default(), high_resolution: false, changes_out: VecDeque::new(), changes_sent: VecDeque::new(), known_wide: HashMap::new() }))
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
@@ -122,8 +132,17 @@ fn handle_in(live_state: &mut Live, port: &str, bytes: &[u8], post: &mut dyn FnM
         let why = if decoded.note.is_empty() { "ignored" } else { decoded.note };
         return (if decoded.reply.is_empty() { format!("ignored ({why})") } else { why.to_string() }, decoded.reply);
     }
+    let did = move_console(live_state, decoded.moves, post);
+    log(format!("IN  {} {did}", hexadecimal(bytes)));
+    (did, decoded.reply)
+}
+
+/// Makes the moves of the console, and gives what was done as words. `post` sets the console.
+///
+/// Why: a MIDI 1.0 message and a control change with 32 bits move the console the same way.
+fn move_console(live_state: &mut Live, moves: Vec<(usize, Control, f64)>, post: &mut dyn FnMut(&Value) -> Option<Value>) -> String {
     let mut did = Vec::new();
-    for (channel, control, value) in decoded.moves {
+    for (channel, control, value) in moves {
         live_state.known.insert((channel, control), value);
         let what = format!("→ CH {channel} {} {}", control.name(), control.as_text(value));
         match post(&control.body(channel, value)) {
@@ -137,9 +156,57 @@ fn handle_in(live_state: &mut Live, port: &str, bytes: &[u8], post: &mut dyn FnM
             None => did.push(format!("{what} (no FADERS bucket)")),
         }
     }
-    let did = did.join(" · ");
-    log(format!("IN  {} {did}", hexadecimal(bytes)));
-    (did, decoded.reply)
+    did.join(" · ")
+}
+
+/// Takes one MIDI 2.0 control change from the Tap's UMP (Universal MIDI Packet) port: moves the console by the WBS (Ward-Beck Systems)
+/// CC (control change) map with all 32 bits of the value, and writes the analyzer row (with the 7 highest bits, as MIDI 1.0 shows them).
+///
+/// Why: the UMP port calls it for each control change while it speaks the MIDI 2.0 Protocol.
+pub(crate) fn on_control_change(change: ControlChange) {
+    let mut live_state = live();
+    let did = handle_control_change(&mut live_state, change, &mut |body| post_faders(body));
+    analyzer::record(OWN_PACKETS, Direction::In, &[0xB0 | change.channel, change.controller, (change.value >> 25) as u8], did);
+}
+
+/// Gives what the layer does with one control change with 32 bits. `post` sets the console.
+///
+/// Why: on_control_change calls it. The tests call it with a fake `post`.
+fn handle_control_change(live_state: &mut Live, change: ControlChange, post: &mut dyn FnMut(&Value) -> Option<Value>) -> String {
+    if !live_state.configuration.on {
+        return "ignored (MIDI layer off)".into();
+    }
+    if live_state.configuration.map != Map::Cc {
+        return "ignored (32 bits: only the WBS CC map)".into();
+    }
+    let now = Instant::now();
+    live_state.changes_sent.retain(|(_, sent_at)| now.duration_since(*sent_at) < ECHO);
+    if let Some(position) = live_state.changes_sent.iter().position(|(sent, _)| *sent == change) {
+        live_state.changes_sent.remove(position);
+        return "echo suppressed".into();
+    }
+    let Some(found) = map::decode_unit(live_state.configuration.bank, change.channel, change.controller, midi2_ump::unit_of(change.value)) else {
+        return "ignored (not mapped)".into();
+    };
+    live_state.known_wide.insert((found.0, found.1), found.2);
+    let did = format!("{} (32 bits)", move_console(live_state, vec![found], post));
+    log(format!("IN  UMP CC {} {} {:08X} {did}", change.channel + 1, change.controller, change.value));
+    did
+}
+
+/// Says if the Tap's UMP port speaks the MIDI 2.0 Protocol now. Why: midi2_api.rs calls it when a peer chose.
+pub(crate) fn set_high_resolution(on: bool) {
+    let mut live_state = live();
+    live_state.high_resolution = on;
+    live_state.known_wide.clear();
+    if !on {
+        live_state.changes_out.clear();
+    }
+}
+
+/// Gives the control changes with 32 bits that wait, and empties the list. Why: the UMP port sends them.
+pub(crate) fn take_control_changes() -> Vec<ControlChange> {
+    live().changes_out.drain(..).collect()
 }
 
 // ── MIDI out ────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -176,6 +243,7 @@ fn console_out(live_state: &mut Live, channels: &[Value]) {
         let Some(channel) = channel_state["ch"].as_u64().map(|number| number as usize) else { continue };
         for control in CONTROLS {
             let Some(value) = control.read(channel_state) else { continue };
+            wide_out(live_state, channel, control, value);
             let was = live_state.known.get(&(channel, control)).copied();
             if was.is_some_and(|known_value| (known_value - value).abs() < 1e-3) {
                 continue;
@@ -200,6 +268,34 @@ fn console_out(live_state: &mut Live, channels: &[Value]) {
     }
 }
 
+/// Notes one console value for the UMP (Universal MIDI Packet) port, and queues it as a control change with 32 bits
+/// when it changed. Nothing while the port does not speak the MIDI 2.0 Protocol, and nothing in the HUI map.
+///
+/// Why: the 7 bits of MIDI 1.0 hide a change smaller than a thousandth, so these values are kept apart from `known`.
+fn wide_out(live_state: &mut Live, channel: usize, control: Control, value: f64) {
+    if !live_state.high_resolution || live_state.configuration.map != Map::Cc {
+        return;
+    }
+    // The first read only learns the value.
+    let Some(was) = live_state.known_wide.insert((channel, control), value) else { return };
+    if (was - value).abs() < 1e-9 {
+        return;
+    }
+    let Some((midi_channel, controller, unit)) = map::encode_unit(live_state.configuration.bank, channel, control, value) else { return };
+    let change = ControlChange { group: 0, channel: midi_channel, controller, value: midi2_ump::value_of_unit(unit) };
+    live_state.changes_out.push_back(change);
+    live_state.changes_sent.push_back((change, Instant::now()));
+    while live_state.changes_out.len() > MOST_CHANGES {
+        live_state.changes_out.pop_front();
+    }
+    while live_state.changes_sent.len() > MOST_CHANGES {
+        live_state.changes_sent.pop_front();
+    }
+}
+
+/// The most control changes with 32 bits that wait for the port, or for their echo.
+const MOST_CHANGES: usize = 256;
+
 /// Releases the HUI faders that did not move for TOUCH, then reads the console and sends its changes.
 ///
 /// Why: the worker calls it ten times a second while the layer is on.
@@ -212,7 +308,7 @@ pub(crate) fn tick_out() {
             send(&mut live_state, &map::touch(strip as u8, false), "release");
         }
     }
-    if live_state.outputs.is_empty() && live_state.own_output.is_none() {
+    if live_state.outputs.is_empty() && live_state.own_output.is_none() && !live_state.high_resolution {
         return;
     }
     let Some(Ok(Reply::Json(_, body))) = wbs_plugin::route_get("/api/faders", "") else { return };
@@ -229,7 +325,61 @@ mod tests {
 
     /// Gives a conversion state with no ports.
     fn test_live(configuration: Configuration) -> Live {
-        Live { configuration, known: HashMap::new(), hui: Hui::default(), own_output: None, outputs: Vec::new(), sent: VecDeque::new(), touched: [None; 8], claimed: Claimed::default() }
+        Live { configuration, known: HashMap::new(), hui: Hui::default(), own_output: None, outputs: Vec::new(), sent: VecDeque::new(), touched: [None; 8], claimed: Claimed::default(), high_resolution: false, changes_out: VecDeque::new(), changes_sent: VecDeque::new(), known_wide: HashMap::new() }
+    }
+
+    /// Why: in the MIDI 2.0 Protocol a fader has 32 bits (XTM (Ward-Beck XTM console) issue 259): the value between two
+    /// steps of 7 bits reaches the console, and a console change goes out with all its bits.
+    #[test]
+    fn a_control_change_with_32_bits_moves_the_console_between_the_steps_of_7_bits() {
+        let mut live_state = test_live(Configuration { on: true, ..Configuration::default() });
+        let mut posted = Vec::new();
+        let mut post = |body: &Value| {
+            posted.push(body.clone());
+            Some(json!({"channels": []}))
+        };
+        // PAN of MIDI channel 3, exactly at the centre, and a little right of it: MIDI 1.0 has no value for either
+        let did = handle_control_change(&mut live_state, ControlChange { group: 0, channel: 2, controller: 10, value: 0x8000_0000 }, &mut post);
+        assert_eq!(did, "→ CH 3 PAN 0.00 (32 bits)");
+        handle_control_change(&mut live_state, ControlChange { group: 0, channel: 2, controller: 10, value: 0x8040_0000 }, &mut post);
+        let pans: Vec<f64> = posted.iter().map(|body| body["pan"].as_f64().unwrap()).collect();
+        assert!(pans[0].abs() < 1e-9 && pans[1] > 0.0 && pans[1] < 2.0 / 127.0, "{pans:?}");
+        // the value of 7 bits, made 32 bits wide by the rule of the standard, lands within one step of 7 bits
+        for value in 0..=127u32 {
+            let wide = map::decode_unit(1, 0, 7, midi2_ump::unit_of(midi2_ump::scale_up(value, 7, 32))).unwrap().2;
+            let narrow = Control::Level.from_unit(value as f64 / 127.0);
+            let step = (Control::Level.from_unit((value as f64 + 1.0).min(127.0) / 127.0) - Control::Level.from_unit((value as f64 - 1.0).max(0.0) / 127.0)).abs();
+            assert!((wide - narrow).abs() <= step, "{value}: {wide} {narrow}");
+        }
+        let mut never = |_: &Value| -> Option<Value> { panic!("the console was set") };
+        assert_eq!(handle_control_change(&mut live_state, ControlChange { group: 0, channel: 0, controller: 99, value: 1 }, &mut never), "ignored (not mapped)");
+        live_state.configuration.map = Map::Hui;
+        assert_eq!(handle_control_change(&mut live_state, ControlChange { group: 0, channel: 0, controller: 7, value: 1 }, &mut never), "ignored (32 bits: only the WBS CC map)");
+        live_state.configuration.on = false;
+        assert_eq!(handle_control_change(&mut live_state, ControlChange { group: 0, channel: 0, controller: 7, value: 1 }, &mut never), "ignored (MIDI layer off)");
+    }
+
+    #[test]
+    fn a_console_change_goes_out_with_32_bits_only_in_the_midi_2_0_protocol_and_its_echo_is_dropped() {
+        let mut live_state = test_live(Configuration { on: true, ..Configuration::default() });
+        console_out(&mut live_state, &[json!({"ch": 2, "pan": 0.0})]);
+        console_out(&mut live_state, &[json!({"ch": 2, "pan": 0.25})]);
+        assert!(live_state.changes_out.is_empty(), "the MIDI 1.0 Protocol: no packet");
+        live_state.high_resolution = true;
+        console_out(&mut live_state, &[json!({"ch": 2, "pan": 0.25})]);
+        assert!(live_state.changes_out.is_empty(), "the first read only learns");
+        // a move of 0.0005 of pan: less than one step of 7 bits (nothing for MIDI 1.0), and it is there in the 32
+        let before = live_state.sent.len();
+        console_out(&mut live_state, &[json!({"ch": 2, "pan": 0.2505})]);
+        assert_eq!(live_state.sent.len(), before);
+        let sent: Vec<ControlChange> = live_state.changes_out.drain(..).collect();
+        assert_eq!(sent.len(), 1);
+        assert_eq!((sent[0].channel, sent[0].controller), (1, 10));
+        assert!((midi2_ump::unit_of(sent[0].value) - 0.62525).abs() < 1e-9);
+        console_out(&mut live_state, &[json!({"ch": 2, "pan": 0.2505})]);
+        assert!(live_state.changes_out.is_empty(), "the same value is not said again");
+        let mut never = |_: &Value| -> Option<Value> { panic!("the console was set") };
+        assert_eq!(handle_control_change(&mut live_state, sent[0], &mut never), "echo suppressed");
     }
 
     #[test]

@@ -234,20 +234,22 @@ private:
         settle();
         check (get ("ResourceList").second.size() >= 2, "Get ResourceList");
         check (get ("DeviceInfo").second["model"].toString().isNotEmpty(), "Get DeviceInfo");
-        check (static_cast<double> (get ("State").second["parameters"]["faders/1/level"]) == -3.0, "Get State");
+        check (static_cast<double> (get ("X-State").second["parameters"]["faders/1/level"]) == -3.0, "Get X-State");
+        check (static_cast<double> (get ("State").second["parameters"]["faders/1/level"]) == -3.0, "the name of before, State, is still answered");
+        check (get ("X-ParameterList").second.size() >= 1, "Get X-ParameterList");
         check (get ("Nothing").first == 404, "an unknown resource is 404");
-        check (set ("State", R"({"parameters":{"faders/1/level":-9.0}})") == 200, "partial Set State");
-        check (static_cast<double> (get ("State").second["parameters"]["faders/1/level"]) == -9.0, "the Set is read back");
+        check (set ("X-State", R"({"parameters":{"faders/1/level":-9.0}})") == 200, "partial Set X-State");
+        check (static_cast<double> (get ("X-State").second["parameters"]["faders/1/level"]) == -9.0, "the Set is read back");
     }
 
     void subscription()
     {
         PropertySubscriptionHeader header;
-        header.resource = "State";
+        header.resource = "X-State";
         header.command = PropertySubscriptionCommand::start;
         device.beginSubscription (heard.devices.front(), header);
         settle();
-        check (heard.subscribed, "subscribe State");
+        check (heard.subscribed, "subscribe X-State");
         tell ("change -20.0");
         check (! heard.commands.empty() && heard.commands.back() == PropertySubscriptionCommand::partial && heard.bodies[heard.bodies.size() - 1].contains ("-20"),
                "a change arrives as partial");

@@ -322,6 +322,24 @@ pub fn decode(map: Map, bank: usize, hui: &mut Hui, message: &[u8]) -> Decoded {
     decoded
 }
 
+/// Gives the move of the console for a MIDI 2.0 control change of the WBS CC map: MIDI channel `midi_channel` (from 0)
+/// of the bank, controller `controller`, and the value as 0 … 1 from its 32 bits. None: not mapped, or past the last
+/// channel.
+///
+/// Why: the UMP (Universal MIDI Packet) port takes a fader with 32 bits where the MIDI 1.0 map has 7.
+pub fn decode_unit(bank: usize, midi_channel: u8, controller: u8, unit: f64) -> Option<(usize, Control, f64)> {
+    let channel = bank + midi_channel as usize;
+    let control = Control::from_cc(controller)?;
+    (1..=CHANNELS).contains(&channel).then(|| (channel, control, control.from_unit(unit)))
+}
+
+/// Gives the MIDI channel (from 0), the controller and the value as 0 … 1 of one console change in the WBS CC map, or
+/// None for a channel outside the bank. Why: the same change as `encode` gives, before it is cut to 7 bits.
+pub fn encode_unit(bank: usize, channel: usize, control: Control, value: f64) -> Option<(u8, u8, f64)> {
+    let offset = channel.checked_sub(bank).filter(|offset| *offset < Map::Cc.width())?;
+    Some((offset as u8, control.cc(), control.to_unit(value)))
+}
+
 /// Gives the bytes that press a HUI switch on strip `z` (zone, port down, zone, port up). Why: MUTE and SOLO out.
 fn press(strip: u8, port: u8) -> Vec<u8> {
     vec![0xB0, 0x0F, strip, 0xB0, 0x2F, 0x40 | port, 0xB0, 0x0F, strip, 0xB0, 0x2F, port]
