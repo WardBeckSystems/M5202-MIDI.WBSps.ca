@@ -22,7 +22,7 @@ import { ShownTimer } from '../../src/modules/visible-loop';
 import { registerApiHover, type ApiTarget } from '../../src/app/api-hover';
 import { tapBase } from '../../src/core/tap-base';
 import { CHANNELS } from '../../src/modules/console-size';
-import { stepHtml, paintStep, stepScreenClick, type StepOpt } from '../../src/views/xtm/lib/dot-step';
+import { stepHtml, paintStep, stepScreenClick, type StepOption } from '../../src/views/xtm/lib/dot-step';
 import { escapeMarkup } from '../../src/core/escape-markup';
 
 /** The model number on both faces (the words at the foot tell them apart). Why: hold it for the module's board. */
@@ -140,9 +140,9 @@ export class MidiView {
   }
 
   /** Gives the states of a ring: each option, its words packed on the screen. Why: paint and the list use it. */
-  private optionsOf(group: HTMLElement): StepOpt[] {
+  private optionsOf(group: HTMLElement): StepOption[] {
     const select = group.querySelector('select');
-    return select ? Array.from(select.options).map((option) => [option.value, option.text] as StepOpt) : [];
+    return select ? Array.from(select.options).map((option) => [option.value, option.text] as StepOption) : [];
   }
 
   /** Paints every ring from its <select>. Why: the polls fill the selects; the screens follow. */
