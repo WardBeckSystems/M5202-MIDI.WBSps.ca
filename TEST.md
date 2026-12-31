@@ -40,7 +40,10 @@ What `aconnect -l` shows (Linux):
 5. MAP Mackie HUI with a DAW's HUI surface on `WBS XTM MIDI`: the ping is answered, the DAW's faders move CH 1-8 and the console's go back. Its strip names show as SysEx rows (`HUI strip 1 "…"`).
 6. ANALYZER: NOTE off hides notes; PAUSE stops new rows; CLEAR empties it; hold a note with its off lost: `STUCK: CH 1 C4`.
 
-The MIDI 2.0 faces (NMOS ▸ MIDI 2.0) have no automated test of their own. Their engine (`rust/src/midi2*.rs`) is in `cargo test`; the ALSA port is not tested. `rust/src/no_port_tests.rs` runs the threads in a process with no sequencer, so no port is made: the exit waits for the MIDI 2.0 thread, a quiet Tap starts none, and the worker follows the ports that a control surface claims.
+The MIDI 2.0 faces (NMOS ▸ MIDI 2.0) have no automated test of their own. Their engine (`rust/src/midi2*.rs`) is in `cargo test`; the ALSA ports are not tested. `rust/src/no_port_tests.rs` runs the threads in a process with no sequencer, so no port is made: the exit waits for the MIDI 2.0 thread, a quiet Tap starts none, and the worker follows the ports that a control surface claims.
+
+By hand, the UMP (Universal MIDI Packet) port: start the Tap with `WBS_MIDI2_UMP=1`; `aconnect -l` lists `WBS2 <identifier>`
+as a UMP client, the log says nothing of "without UMP", and a MIDI 2.0 host finds the endpoint and its devices. Not done yet.
 
 ## Conformance of MIDI 2.0 with a second implementation
 
@@ -53,7 +56,7 @@ git clone --depth 1 --branch 8.0.6 https://github.com/juce-framework/JUCE /tmp/J
 test/conformance/run.sh /tmp/JUCE /tmp/midi-conformance
 ```
 
-Last run: 2026-12-30, JUCE 8.0.6, 14 checks passed.
+Last run: 2026-12-31, JUCE 8.0.6, 14 checks passed.
 
 Last test by hand: not recorded.
 

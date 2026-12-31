@@ -500,11 +500,21 @@ or send to it, so one knob moves one target.
 The Audio Tap answers them: `rust/src/midi2_api.rs` (port and paths), `midi2_node.rs` (one device for each module) and
 `midi2.rs` (the MIDI-CI (Capability Inquiry) messages). A device answers discovery, endpoint inquiry, profile inquiry and
 On / Off, and property exchange (`ResourceList` with the JSON Schema of `State`, `DeviceInfo`, `State`, subscriptions), in
-ASCII or Mcoded7. It refuses what it cannot do with a NAK (negative acknowledge), takes a new identifier after a collision,
-and sends Invalidate MUID (MIDI Unique Identifier) when the Tap stops.
+ASCII or Mcoded7. It refuses what it cannot do with a NAK (negative acknowledge), takes a new MUID (MIDI Unique
+Identifier) at every start and after a collision, and sends Invalidate MUID when the Tap stops. A partial Set of `State`
+takes `{"parameters": {path: value}}` or JSON Pointer keys (`{"/parameters/faders~11~1level": -9.0}`); followers are told
+in the pointer form.
+
+**UMP (Universal MIDI Packet) transport**, off unless the Tap starts with `WBS_MIDI2_UMP=1`: a UMP port of the ALSA
+(Advanced Linux Sound Architecture) sequencer (Linux 6.5, alsa-lib 1.2.10 or later), else the MIDI 1.0 port as before.
+`midi2_ump.rs` sends System Exclusive as 64-bit packets and answers Endpoint Discovery, Stream Configuration and Function
+Block Discovery (one block, group 1, MIDI 1.0 Protocol, so no 32-bit control change is sent or received; the message and
+its scaling are in the code for later). `midi2_ump_port.rs` is the port. ALSA's own endpoint and block information is not
+registered.
 
 The messages are covered by unit tests, and were run once against JUCE `midi_ci` ([XTM issue 259](https://github.com/WardBeckSystems/XTM.WBSps.ca/issues/259)).
-**Not tested:** the ALSA port, another MIDI 2.0 device, CoreMIDI, the Universal MIDI Packet transport (not built).
+**Not tested:** either ALSA port (the UMP port has never been opened), another MIDI 2.0 device, CoreMIDI. The manufacturer
+identifier is the development one, 7D: registering one with the MIDI Association is the owner's step.
 
 The MIDI 2.0 profile of this module is also a draft: [midi/README.md](midi/README.md) and [midi/profile.json](midi/profile.json).
 `tools/midi2_profiles.py` of the WBSps.ca workspace generates the two files. Do not edit them by hand. The profile covers the
