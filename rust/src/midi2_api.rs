@@ -170,7 +170,7 @@ mod port {
             let at = Instant::now();
             if params::count() != counted && at.duration_since(looked) >= Duration::from_secs(1) {
                 counted = params::count();
-                node().lay(params::served().into_iter().map(|entry| entry.param));
+                waiting.extend(node().lay(params::served().into_iter().map(|entry| entry.param)));
                 revision = 0;
             }
             let pushed = DISCOVER.swap(false, Ordering::Relaxed);

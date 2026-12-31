@@ -42,6 +42,19 @@ What `aconnect -l` shows (Linux):
 
 The MIDI 2.0 faces (NMOS ▸ MIDI 2.0) have no automated test of their own. Their engine (`rust/src/midi2*.rs`) is in `cargo test`; the ALSA port is not tested.
 
+## Conformance of MIDI 2.0 with a second implementation
+
+[test/conformance](test/conformance) runs JUCE's MIDI-CI (MIDI Capability Inquiry) device against ours: discovery, profile inquiry, on and off,
+property exchange (Get, partial Set, an unknown resource), and a subscription (`partial` and `notify`). The messages cross as
+text between two processes, so no MIDI port is opened. JUCE is not part of this repository and keeps its own licence.
+
+```sh
+git clone --depth 1 --branch 8.0.6 https://github.com/juce-framework/JUCE /tmp/JUCE
+test/conformance/run.sh /tmp/JUCE /tmp/midi-conformance
+```
+
+Last run: 2026-12-30, JUCE 8.0.6, 14 checks passed.
+
 Last test by hand: not recorded.
 
 ## Test this repository alone

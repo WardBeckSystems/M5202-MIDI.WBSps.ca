@@ -128,10 +128,20 @@ impl Node {
         Node { tap, devices: BTreeMap::new(), heard: BTreeMap::new(), values: HashMap::new(), renamed: HashMap::new(), graph: Graph::default(), disabled: HashSet::new(), subscribers: HashMap::new(), following: HashMap::new(), parts: HashMap::new(), log: VecDeque::new(), logged: 0 }
     }
 
-    pub fn lay(&mut self, parameters: impl Iterator<Item = Param>) {
+    /// Lays the modules out as devices. Gives a `notify` for each follower of a device whose list of parameters changed,
+    /// so that it asks for the resources again.
+    pub fn lay(&mut self, parameters: impl Iterator<Item = Param>) -> Vec<Vec<u8>> {
         let parameters: Vec<Param> = parameters.collect();
         self.graph = wbs_plugin::blocks::graph(parameters.iter());
+        let before: HashMap<u32, u32> = self.devices.iter().map(|(unique, channel)| (*unique, channel.signature)).collect();
         self.devices = layout(parameters.into_iter()).into_iter().map(|channel| (self.identifier_of(&channel), channel)).collect();
+        let changed = |unique: &u32| self.devices.get(unique).zip(before.get(unique)).is_some_and(|(channel, signature)| channel.signature != *signature);
+        let notify = json!({"command": "notify", "subscribeId": "state"});
+        self.subscribers
+            .iter()
+            .filter(|(unique, _)| changed(unique))
+            .flat_map(|(unique, followers)| followers.iter().flat_map(|follower| Self::property(kind::SUBSCRIPTION, *unique, *follower, 1, notify.clone(), &[])))
+            .collect()
     }
 
     fn identifier_of(&self, channel: &Channel) -> u32 {
@@ -323,8 +333,11 @@ impl Node {
                     self.disabled.insert(destination);
                     kind::PROFILE_DISABLED
                 };
-                // a report goes to everyone
-                out.push(midi2::encode(&Envelope { kind: report, source: destination, destination: EVERYONE, data: profile.to_vec() }));
+                // a report goes to everyone; after the profile, message version 2 has the number of channels, which is zero for
+                // a whole device
+                let mut data = profile.to_vec();
+                data.extend(midi2::split(0, 2));
+                out.push(midi2::encode(&Envelope { kind: report, source: destination, destination: EVERYONE, data }));
             }
             kind::PROPERTY_CAPABILITIES => {
                 for unique in targets {
@@ -480,7 +493,9 @@ mod tests {
         let profile = profile_of(&only.devices[&device]).to_vec();
         let ask = |kind_byte, data| midi2::encode(&Envelope { kind: kind_byte, source: 5, destination: device, data });
         let (out, _) = only.received("p", &ask(kind::PROFILE_OFF, profile));
-        assert_eq!(midi2::decode(&out[0]).unwrap().kind, kind::PROFILE_DISABLED);
+        let report = midi2::decode(&out[0]).unwrap();
+        // the profile, then the number of channels
+        assert_eq!((report.kind, report.data.len(), &report.data[5..]), (kind::PROFILE_DISABLED, 7, &[0, 0][..]));
         let body = midi2::plain(&json!({"parameters": {"faders/1/level": -9.0}}).to_string());
         let set = midi2::property_data(1, &json!({"resource": "State"}).to_string(), &body).remove(0);
         assert!(only.received("p", &ask(kind::SET, set)).1.is_empty());
@@ -575,6 +590,23 @@ mod tests {
         let (_, packed) = only.get(channel, "X-Blocks", "Mcoded7");
         assert_eq!(midi2::from_mcoded7(&packed), plain);
         assert!(serde_json::from_slice::<Value>(&plain).unwrap()["blocks"][0]["name"].as_str().unwrap().starts_with("T1/level"));
+    }
+
+    #[test]
+    fn a_changed_list_of_parameters_is_said_to_the_followers() {
+        let level = || Param::number("faders", "faders/1/level", "LEVEL", -80.0, 15.0, "dB", 0.5).read("/a", "/b").write("/a", "$v");
+        let mut only = node("aaaa");
+        let device = *only.devices.keys().next().unwrap();
+        let start = midi2::property_data(1, &json!({"command": "start", "resource": "State"}).to_string(), &[]).remove(0);
+        ask(&mut only, kind::SUBSCRIPTION, device, start);
+        // the same list laid again says nothing
+        assert!(only.lay([level()].into_iter()).is_empty());
+        let notices = only.lay([level(), Param::boolean("faders", "faders/1/mute", "MUTE").read("/a", "/c")].into_iter());
+        assert_eq!(notices.len(), 1);
+        let notice = midi2::decode(&notices[0]).unwrap();
+        assert_eq!((notice.kind, notice.source, notice.destination), (kind::SUBSCRIPTION, device, 5));
+        let header: Value = serde_json::from_slice(&midi2::property_of(&notice.data).unwrap().header).unwrap();
+        assert_eq!(header, json!({"command": "notify", "subscribeId": "state"}));
     }
 
     #[test]
