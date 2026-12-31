@@ -35,23 +35,29 @@
       "resources": [
         "ResourceList",
         "DeviceInfo",
-        "State"
+        "X-State",
+        "X-ParameterList",
+        "X-Blocks"
       ],
       "parameters": [
         {
           "path": "console1/fader/in",
+          "group": "parameter",
           "kind": "text"
         },
         {
           "path": "console1/fader/out",
+          "group": "parameter",
           "kind": "text"
         },
         {
           "path": "console1/strip/in",
+          "group": "parameter",
           "kind": "text"
         },
         {
           "path": "console1/strip/out",
+          "group": "parameter",
           "kind": "text"
         }
       ],
@@ -72,20 +78,50 @@
       "resources": [
         "ResourceList",
         "DeviceInfo",
-        "State",
+        "X-State",
+        "X-ParameterList",
+        "X-Blocks",
         "X-Blocks"
       ],
       "parameters": [
         {
+          "path": "inputs/midi/analyzer-read-N/source",
+          "group": "input",
+          "kind": "text"
+        },
+        {
+          "path": "inputs/midi/analyzer-read-N/state",
+          "group": "input",
+          "kind": "enum",
+          "options": [
+            "null",
+            "connected",
+            "silent",
+            "active"
+          ]
+        },
+        {
+          "path": "inputs/midi/analyzer-read-N/level_db",
+          "group": "input",
+          "kind": "number",
+          "min": -120.0,
+          "max": 24.0,
+          "step": 1.0,
+          "unit": "dB"
+        },
+        {
           "path": "midi/analyzer/clear",
+          "group": "parameter",
           "kind": "action"
         },
         {
           "path": "midi/analyzer/pause",
+          "group": "parameter",
           "kind": "bool"
         },
         {
           "path": "midi/bank",
+          "group": "parameter",
           "kind": "number",
           "min": 1.0,
           "max": 121.0,
@@ -94,18 +130,22 @@
         },
         {
           "path": "midi/buckets/receive",
+          "group": "parameter",
           "kind": "bool"
         },
         {
           "path": "midi/buckets/send",
+          "group": "parameter",
           "kind": "bool"
         },
         {
           "path": "midi/in",
+          "group": "parameter",
           "kind": "text"
         },
         {
           "path": "midi/map",
+          "group": "parameter",
           "kind": "enum",
           "options": [
             "cc",
@@ -114,10 +154,12 @@
         },
         {
           "path": "midi/on",
+          "group": "parameter",
           "kind": "bool"
         },
         {
           "path": "midi/out",
+          "group": "parameter",
           "kind": "text"
         }
       ],
