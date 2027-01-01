@@ -1,5 +1,5 @@
 // Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
-//! The tests of the MIDI 2.0 node (midi2_node.rs).
+//! The tests of the MIDI (Musical Instrument Digital Interface) 2.0 node (midi2_node.rs).
 //!
 //! Why a separate file: the node and its tests together were longer than the limit of a file (800 lines).
 
